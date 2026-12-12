@@ -8,10 +8,22 @@
 export const UPDATE_CHANNELS = ["stable", "preview"] as const;
 export type UpdateChannel = (typeof UPDATE_CHANNELS)[number];
 
-/** A release (`0.2.1`), a preview (`0.2.1-preview.3`) or an image without version (`sha256:<12 hex>`). */
-export const UPDATE_VERSION_PATTERN = /^(?:[0-9]+\.[0-9]+\.[0-9]+(?:-preview\.[0-9]+)?|sha256:[0-9a-f]{12})$/;
+/** Keep reading legacy versions in status responses. Install requests are stricter. */
+export const UPDATE_VERSION_PATTERN =
+  /^(?:[0-9]+\.[0-9]+\.[0-9]+(?:-(?:preview|rc|main)\.[0-9]+)?|sha256:[0-9a-f]{12})$/;
+
+export type ManualSource = "unstable" | "main";
+export type ManualUpdate = Update & {
+  source: ManualSource;
+  digest: string;
+  revision: string;
+  publishedAt: string;
+};
 
 export type Update = {
+  source?: ManualSource;
+  digest?: string;
+  revision?: string;
   version: string;
   preview: boolean;
   publishedAt: string | null;
@@ -39,6 +51,14 @@ export type UpdaterStatus = {
   channelLocked: string | null;
   /** The installed version; null: unknown. */
   installed: string | null;
+  /** Absent on older updaters. One-time installs never change the automatic channel. */
+  installedSource?: "stable" | ManualSource | null;
+  automaticBlocked?: string | null;
+  manualSources?: boolean;
+  /** The updater can install a Stable release beyond the running series. */
+  canInstallAttention?: boolean;
+  unstable?: ManualUpdate | null;
+  main?: ManualUpdate | null;
   available: Update | null;
   /** A release of a newer series that needs upgrade steps (Stable only). */
   attention: Update | null;
@@ -109,6 +129,26 @@ const isUpdate = object({
   failed: nullable(isString),
 });
 
+const isManualUpdate =
+  (source: ManualSource): Check =>
+  (value) => {
+    if (!isUpdate(value)) return false;
+    const offer = value as Update;
+    return (
+      offer.source === source &&
+      offer.preview &&
+      offer.installsAt === null &&
+      UPDATE_VERSION_PATTERN.test(offer.version) &&
+      offer.version.includes(source === "main" ? "-main." : "-rc.") &&
+      typeof offer.digest === "string" &&
+      /^sha256:[a-f0-9]{64}$/.test(offer.digest) &&
+      typeof offer.revision === "string" &&
+      /^[a-f0-9]{40}$/.test(offer.revision) &&
+      typeof offer.publishedAt === "string" &&
+      Number.isFinite(Date.parse(offer.publishedAt))
+    );
+  };
+
 // Values a newer updater may add (a mode, a stage, a result) keep the answer valid: the
 // views show what they know and ignore the rest.
 const isStatus = object({
@@ -117,6 +157,12 @@ const isStatus = object({
   channel: oneOf(...UPDATE_CHANNELS),
   channelLocked: nullable(isString),
   installed: nullable(isString),
+  installedSource: optional(nullable(oneOf("stable", "unstable", "main"))),
+  automaticBlocked: optional(nullable(isString)),
+  manualSources: optional(isBoolean),
+  canInstallAttention: optional(isBoolean),
+  unstable: optional(nullable(isManualUpdate("unstable"))),
+  main: optional(nullable(isManualUpdate("main"))),
   available: nullable(isUpdate),
   attention: nullable(isUpdate),
   installing: nullable(

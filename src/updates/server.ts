@@ -19,7 +19,7 @@
  */
 import type { UpdatesAction } from "./transport.ts";
 import {
-  UPDATE_CHANNELS,
+  type ManualSource,
   UPDATE_VERSION_PATTERN,
   parseUpdaterStatus,
   type UpdateChannel,
@@ -40,7 +40,7 @@ const UPDATER_CALLS = {
 type UpdaterRequest =
   | { call: "status" }
   | { call: "check" }
-  | { call: "install"; version: string }
+  | { call: "install"; version: string; source?: ManualSource; digest?: string }
   | { call: "channel"; channel: UpdateChannel };
 
 /**
@@ -80,7 +80,7 @@ async function send(options: UpdatesHandlerOptions, base: string, request: Updat
   const { method, path, timeoutMs } = UPDATER_CALLS[request.call];
   const body =
     request.call === "install"
-      ? { version: request.version }
+      ? { version: request.version, source: request.source, digest: request.digest }
       : request.call === "channel"
         ? { channel: request.channel }
         : undefined;
@@ -191,15 +191,30 @@ function updaterRequest(
   body: unknown,
 ): { request: UpdaterRequest } | { error: string } {
   if (action === "status" || action === "check") return { request: { call: action } };
-  const value = (body as Record<string, unknown> | null)?.[action === "install" ? "version" : "channel"];
+  const input = (body ?? {}) as Record<string, unknown>;
   if (action === "install") {
-    return typeof value === "string" && UPDATE_VERSION_PATTERN.test(value)
-      ? { request: { call: "install", version: value } }
-      : { error: 'Send {"version": "X.Y.Z"} with a version the updater offers.' };
+    const { version, source, digest } = input;
+    if (typeof version === "string" && UPDATE_VERSION_PATTERN.test(version)) {
+      if (Object.keys(input).length === 1 && /^\d+\.\d+\.\d+$/.test(version)) {
+        return { request: { call: "install", version } };
+      }
+      if (
+        Object.keys(input).length === 3 &&
+        typeof digest === "string" &&
+        /^sha256:[a-f0-9]{64}$/.test(digest) &&
+        ((source === "main" && version.includes("-main.")) ||
+          (source === "unstable" && version.includes("-rc.")))
+      ) {
+        return { request: { call: "install", version, source, digest } };
+      }
+    }
+    return {
+      error: "Send the offered version. For a one-time installation include its source and full digest.",
+    };
   }
-  return typeof value === "string" && (UPDATE_CHANNELS as readonly string[]).includes(value)
-    ? { request: { call: "channel", channel: value as UpdateChannel } }
-    : { error: 'Send {"channel": "stable"} or {"channel": "preview"}.' };
+  return input.channel === "stable"
+    ? { request: { call: "channel", channel: "stable" } }
+    : { error: 'Send {"channel": "stable"}. Only Stable supports automatic updates.' };
 }
 
 /** The request's JSON body; null when there is none or it cannot be read. */

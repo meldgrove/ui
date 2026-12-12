@@ -10,7 +10,16 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
-import { ChevronsUpDown, Keyboard, LogOut, PanelLeft, Settings, SunMoon } from "lucide-react";
+import {
+  ArrowUpRight,
+  ChevronsUpDown,
+  Grid2X2,
+  Keyboard,
+  LogOut,
+  PanelLeft,
+  Settings,
+  SunMoon,
+} from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "./avatar.tsx";
 import { Button } from "./button.tsx";
 import {
@@ -91,9 +100,60 @@ export type NavItem = {
 
 export type NavGroup = { label?: string; items: NavItem[] };
 
+export type ApplicationLink = { id: string; name: string; origin: string };
+
+/** The server checks admission. The frame accepts only plain HTTPS origins. */
+function isApplicationLink(link: ApplicationLink) {
+  if (
+    typeof link?.id !== "string" ||
+    !link.id.trim() ||
+    typeof link.name !== "string" ||
+    !link.name.trim() ||
+    typeof link.origin !== "string" ||
+    !URL.canParse(link.origin)
+  )
+    return false;
+  const url = new URL(link.origin);
+  return url.protocol === "https:" && (link.origin === url.origin || link.origin === url.origin + "/");
+}
+
+function AppSwitcher({ applications }: { applications: readonly ApplicationLink[] }) {
+  const t = useT(frameMessages);
+  const links = applications.filter(isApplicationLink);
+  if (!links.length) return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="hover:bg-sidebar-accent focus-visible:ring-sidebar-ring data-[state=open]:bg-sidebar-accent flex size-9 shrink-0 items-center justify-center rounded-md outline-hidden focus-visible:ring-2"
+          aria-label={t("switchApps")}
+          title={t("switchApps")}
+        >
+          <Grid2X2 aria-hidden className="size-4" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60 max-w-[calc(100vw-2rem)]">
+        <DropdownMenuLabel>{t("switchApps")}</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {links.map(({ id, name, origin }) => (
+          <DropdownMenuItem asChild key={id}>
+            <a href={origin} referrerPolicy="no-referrer">
+              <span className="min-w-0 flex-1 wrap-anywhere">{name}</span>
+              <ArrowUpRight aria-hidden className="size-4 shrink-0" />
+            </a>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 export type AppFrameProps = {
   /** At the top of the sidebar, a link to the start page. */
   app: { name: string; icon: ReactNode; description?: string; href?: string };
+  /** Other apps currently accessible to the signed-in person. Omit for a standalone installation. */
+  applications?: readonly ApplicationLink[];
   nav: NavGroup[];
   /** More sidebar content after the groups, e.g. a list of spaces. */
   sidebarContent?: ReactNode;
@@ -259,7 +319,7 @@ function FrameSidebar(props: AppFrameProps & { onSearch: () => void; onShortcuts
     <Sidebar variant="floating" collapsible="offcanvas">
       <SidebarHeader inert={hidden}>
         <SidebarMenu>
-          <SidebarMenuItem>
+          <SidebarMenuItem className="flex items-center gap-1">
             <SidebarMenuButton size="lg" asChild>
               <Link href={props.app.href ?? "/"} onClick={close}>
                 <span className="bg-primary text-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg [&_svg]:size-4">
@@ -273,6 +333,7 @@ function FrameSidebar(props: AppFrameProps & { onSearch: () => void; onShortcuts
                 </span>
               </Link>
             </SidebarMenuButton>
+            {props.applications ? <AppSwitcher applications={props.applications} /> : null}
           </SidebarMenuItem>
           <SidebarMenuItem className="mt-1">
             <SearchButton

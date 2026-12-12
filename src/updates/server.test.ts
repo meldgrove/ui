@@ -74,14 +74,14 @@ describe("askUpdater", () => {
       status: 202,
       body: { reachable: true, updater: installing, error: null },
     });
-    updater.respond(() => ({ body: updaterStatus({ channel: "preview" }) }));
-    expect((await askUpdater(options, { call: "channel", channel: "preview" })).body.updater?.channel).toBe(
-      "preview",
+    updater.respond(() => ({ body: updaterStatus({ channel: "stable" }) }));
+    expect((await askUpdater(options, { call: "channel", channel: "stable" })).body.updater?.channel).toBe(
+      "stable",
     );
     await askUpdater(options, { call: "check" });
     expect(updater.calls.map(({ method, path, body }) => ({ method, path, body }))).toEqual([
       { method: "POST", path: "/v1/install", body: { version: "0.2.1" } },
-      { method: "POST", path: "/v1/channel", body: { channel: "preview" } },
+      { method: "POST", path: "/v1/channel", body: { channel: "stable" } },
       { method: "POST", path: "/v1/check", body: null },
     ]);
   });
@@ -213,7 +213,7 @@ describe("askUpdater", () => {
       },
     });
     await askUpdater(options, { call: "check" });
-    await askUpdater(options, { call: "channel", channel: "preview" });
+    await askUpdater(options, { call: "channel", channel: "stable" });
     expect(timeouts.mock.calls.map(([ms]) => ms)).toEqual([
       3_000, 10_000, 3_000, 35_000, 3_000, 35_000, 3_000,
     ]);
@@ -294,25 +294,34 @@ describe("the token", () => {
 describe("the route bodies", () => {
   it("takes only versions and channels the contract allows", async () => {
     updater.respond(() => ({ body: updaterStatus() }));
-    for (const version of ["0.2.1", "10.0.0-preview.12", "sha256:0123456789ab"]) {
-      expect((await answerTo("install", JSON.stringify({ version }))).status).toBe(200);
-      expect(updater.calls.at(-1)?.body).toEqual({ version });
+    const digest = "sha256:" + "a".repeat(64);
+    const rc = { version: "0.2.1-rc.2", source: "unstable", digest };
+    const main = { version: "0.2.1-main.3", source: "main", digest };
+    for (const body of [{ version: "0.2.1" }, rc, main]) {
+      expect((await answerTo("install", JSON.stringify(body))).status).toBe(200);
+      expect(updater.calls.at(-1)?.body).toEqual(body);
     }
     for (const body of [
       null,
-      "{}",
-      '{"version":"latest"}',
-      '{"version":"0.2"}',
-      '{"version":"0.2.1\\n"}',
-      '{"version":1}',
+      {},
+      { version: "latest" },
+      { version: "0.2" },
+      { version: "0.2.1\n" },
+      { version: 1 },
+      { version: "0.2.1-preview.12" },
+      { version: "sha256:0123456789ab" },
+      { version: main.version },
+      { ...main, digest: undefined },
+      { ...main, digest: "sha256:0123456789ab" },
+      { ...main, source: "unstable" },
+      { ...rc, source: "main" },
+      { ...rc, version: "0.2.1" },
+      { ...rc, extra: true },
     ]) {
-      expect(await answerTo("install", body)).toEqual({
-        status: 400,
-        body: { error: 'Send {"version": "X.Y.Z"} with a version the updater offers.' },
-      });
+      expect((await answerTo("install", JSON.stringify(body))).status).toBe(400);
     }
-    expect((await answerTo("channel", '{"channel":"preview"}')).status).toBe(200);
-    for (const body of [null, '{"channel":"beta"}', '{"channel":["stable"]}']) {
+    expect((await answerTo("channel", '{"channel":"stable"}')).status).toBe(200);
+    for (const body of [null, '{"channel":"preview"}', '{"channel":"beta"}', '{"channel":["stable"]}']) {
       expect((await answerTo("channel", body)).status).toBe(400);
     }
     expect((await answerTo("check", '{"anything":true}')).status).toBe(200);
@@ -371,7 +380,7 @@ describe("createUpdatesHandler", () => {
       const response = await updates.respond("install", post(body));
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual({
-        error: 'Send {"version": "X.Y.Z"} with a version the updater offers.',
+        error: "Send the offered version. For a one-time installation include its source and full digest.",
       });
     }
     expect((await updates.respond("install")).status).toBe(400);

@@ -151,6 +151,12 @@ const [theme, setTheme] = useThemePreference();
   For TanStack Router, `exact` matters: otherwise it marks every link whose
   path the address starts with as active (`aria-current="page"`), so a
   breadcrumb's parent and the "/" item would be announced as the current page.
+- Pass `applications={[{ id: "records", name: "Records", origin: "https://records.example.org" }]}`
+  to add a switcher beside the home link. Load other apps separately from
+  navigation. The server must check current access for this person and
+  return only approved HTTPS origins. Omit unavailable or stale entries.
+  A link grants no access to the destination or its data. With no entries
+  the frame keeps the home link alone.
 - **`nav`:** the app filters it by role before it passes it in. The item
   whose `href` the path starts with is marked (the longest one; "/" and
   `exact` items only on themselves; `match` adds paths that belong to an
@@ -233,8 +239,7 @@ import { AboutCard, AppearanceCard, KeyboardShortcutsCard } from "@meldgrove/ui/
 ```
 
 `KeyboardShortcutsCard` without props keeps the choice in the browser, and
-the frame follows it. A private repository (CRM) links to
-`https://github.com/meldgrove` instead.
+the frame follows it. Link the About card to the app’s public repository.
 
 ## Colors
 
@@ -368,9 +373,14 @@ export async function POST(request: Request) {
 }
 ```
 
-- `respond` checks the body (`{"version"}` of the contract's pattern,
-  `{"channel": "stable" | "preview"}`) and answers 400 otherwise. Answers
-  are never cached (`Cache-Control: no-store`).
+- Automatic updates use Stable. Older Preview subscriptions can switch back
+  with `{"channel":"stable"}`. Install a Stable release with `{"version":"0.2.1"}`.
+- On supported hosts, settings offer one-time installs of an Unstable
+  release candidate or a build from main. The admin confirms the build.
+  Forward the exact `version`, `source` (`unstable` or `main`) and full
+  `digest` of the offer. A changed offer needs a fresh check and confirmation.
+  The handler rejects malformed selections with 400. Responses use
+  `Cache-Control: no-store`.
 - The updater answers 401 when its `API_TOKEN` is set and the app sends
   none or another token; the error names `UPDATER_TOKEN`.
 - Bundle it into the server; do not install it there. In a repository with
@@ -464,4 +474,5 @@ accent.
 
 ## License
 
-[Apache License 2.0](LICENSE).
+Licensed under the [GNU Affero General Public License, version 3 only](LICENSE)
+(`AGPL-3.0-only`).

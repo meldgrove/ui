@@ -62,6 +62,42 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
+describe("app switcher", () => {
+  const other = { id: "records", name: "Records", origin: "https://records.example.org" };
+  it("keeps the home link and omits the switcher without an eligible destination", () => {
+    renderFrame({
+      applications: [
+        { ...other, origin: "http://records.example.org" },
+        { ...other, origin: "https://user:pass@records.example.org" },
+        { ...other, origin: "https://records.example.org/?code=x" },
+        { ...other, origin: "https://records.example.org/admin" },
+        { ...other, origin: "//records.example.org" },
+        { ...other, origin: "invalid" },
+      ],
+    });
+    expect(screen.getByRole("link", { name: /Helpdesk/ })).toHaveAttribute("href", "/");
+    expect(screen.queryByRole("button", { name: "Switch apps" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["en", "Switch apps"],
+    ["de", "App wechseln"],
+  ] as const)("opens with the keyboard and returns focus in %s", async (locale, label) => {
+    const user = userEvent.setup();
+    renderFrame({ applications: [other] }, locale);
+    const trigger = screen.getByRole("button", { name: label });
+    expect(screen.getByRole("link", { name: /Helpdesk/ })).toHaveAttribute("href", "/");
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    const item = await screen.findByRole("menuitem", { name: "Records" });
+    expect(item).toHaveAttribute("href", other.origin);
+    expect(item).toHaveAttribute("referrerpolicy", "no-referrer");
+    await waitFor(() => expect(item).toHaveFocus());
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+});
+
 describe("activeHref", () => {
   const items = nav.flatMap((group) => group.items);
   it('marks "/" only on itself and sections also on their sub-pages', () => {

@@ -1,28 +1,20 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useState } from "react";
 import { Alert, AlertDescription } from "../components/alert.tsx";
 import { Badge } from "../components/badge.tsx";
 import { Button } from "../components/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/card.tsx";
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from "../components/field.tsx";
-import { RadioGroup, RadioGroupItem } from "../components/radio-group.tsx";
+import { ConfirmInstall, ReleaseNotesLink } from "./update-button.tsx";
 import { Spinner } from "../components/spinner.tsx";
 import { LoadingState } from "../components/states.tsx";
 import { errorMessage, type Translate } from "../lib/i18n.tsx";
 import type { messages } from "./messages.ts";
 import type { UpdatesController } from "./controller.ts";
 import { useGuideUrl, useUpdatesController, useUpdatesSnapshot } from "./react.tsx";
-import { formatRelative } from "../lib/format.ts";
+import { formatDateTime, formatRelative } from "../lib/format.ts";
 import { cooldownParts, windowParts } from "./state.ts";
-import type { UpdateChannel, UpdaterStatus } from "./types.ts";
+import type { ManualUpdate, UpdaterStatus } from "./types.ts";
 
 type T = Translate<(typeof messages)["en"]>;
 
@@ -34,10 +26,12 @@ function cooldownText(t: T, cooldown: string | null) {
 /** When updates install by themselves on this server. */
 export function automaticText(t: T, status: UpdaterStatus): string {
   if (status.mode === "off" || !status.automatic) return t("autoOff");
+  if (status.automaticBlocked) return t("automaticPaused");
+  if (status.channel === "preview") return t("legacyPreview");
   if (status.mode === "platform") return t("autoPlatform");
   const window = windowParts(status.window);
   const range = window ? { ...window, timezone: status.timezone } : null;
-  const cooldown = status.channel === "stable" ? cooldownText(t, status.cooldown) : null;
+  const cooldown = cooldownText(t, status.cooldown);
   if (cooldown) {
     return range ? t("autoReleasesWindow", { cooldown, ...range }) : t("autoReleases", { cooldown });
   }
@@ -46,7 +40,7 @@ export function automaticText(t: T, status: UpdaterStatus): string {
 
 /**
  * The "Updates" settings: the installed version, the update channel and when
- * updates install automatically. Content only; `UpdatesSettingsCard` puts it
+ * updates install automatically, plus one-time builds. Content only; `UpdatesSettingsCard` puts it
  * in a card. Needs `UpdatesProvider` above it.
  */
 export function UpdatesSettings() {
@@ -54,16 +48,21 @@ export function UpdatesSettings() {
   const snapshot = useUpdatesSnapshot();
   const guideUrl = useGuideUrl();
   const t = controller.t;
-  const id = useId();
-  const [choice, setChoice] = useState<UpdateChannel | null>(null);
+  const [target, setTarget] = useState<ManualUpdate | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { response, status } = snapshot;
-  const current = status?.channel ?? null;
-  // Without a status, no channel is shown as chosen.
-  const selected = choice ?? current ?? "";
-  const locked = status?.channelLocked ?? null;
-  const disabled = !status || locked !== null || snapshot.savingChannel;
-  const cooldown = cooldownText(t, status?.cooldown ?? null);
+  const busy = Boolean(snapshot.pending || status?.installing || snapshot.savingChannel || snapshot.stopped);
+  const canChoose = status?.manualSources && status.mode === "host" && response?.reachable;
+  const selected = target && canChoose ? status[target.source] : null;
+  const confirmedOffer =
+    selected &&
+    selected.version === target?.version &&
+    selected.digest === target.digest &&
+    selected.revision === target.revision &&
+    !busy &&
+    !status?.error
+      ? selected
+      : null;
 
   if (!response) {
     if (snapshot.stopped) return <p className="text-muted-foreground text-sm">{t("signedOut")}</p>;
@@ -71,37 +70,29 @@ export function UpdatesSettings() {
   }
 
   const submit = async () => {
-    if (!choice || choice === current) return;
+    if (busy || status?.channel !== "preview") return;
     setError(null);
     try {
-      // Saved only when the update service answered with the chosen channel; else keep the choice.
-      const saved = await controller.setChannel(choice);
+      // Only confirm a migration once the updater reports Stable.
+      const saved = await controller.setChannel("stable");
       const latest = controller.getSnapshot().response;
       if (!latest?.reachable || !latest.updater) return setError(latest?.error ?? t("unreachable"));
       if (!saved) return setError(t("channelNotSaved"));
-      setChoice(null);
       controller.notify({ kind: "success", title: t("channelSaved") });
     } catch (cause) {
       setError(errorMessage(cause));
     }
   };
 
-  const option = (value: UpdateChannel, label: string, description: string) => (
-    <Field orientation="horizontal" className="items-start" data-disabled={disabled || undefined}>
-      <RadioGroupItem value={value} id={`${id}-${value}`} className="mt-0.5" />
-      <FieldContent>
-        <FieldLabel htmlFor={`${id}-${value}`}>{label}</FieldLabel>
-        <FieldDescription>{description}</FieldDescription>
-      </FieldContent>
-    </Field>
-  );
-
   return (
     <div className="flex flex-col gap-6">
       <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
         <dt className="text-muted-foreground">{t("installedVersion")}</dt>
         <dd className="flex flex-wrap items-center gap-2 font-medium">
-          {response.app.version ?? t("development")}
+          {response.app.version ?? status?.installed ?? t("development")}
+          {status?.installedSource && status.installedSource !== "stable" ? (
+            <Badge variant="outline">{t(status.installedSource)}</Badge>
+          ) : null}
           {status?.available ? (
             <Badge variant="secondary">
               {t("available")} · {status.available.version}
@@ -168,42 +159,81 @@ export function UpdatesSettings() {
         </Alert>
       ) : null}
 
-      <FieldSet disabled={disabled}>
-        <FieldLegend variant="label">{t("channel")}</FieldLegend>
-        <RadioGroup
-          value={selected}
-          disabled={disabled}
-          onValueChange={(value) => {
-            setError(null);
-            setChoice(value as UpdateChannel);
-          }}
-        >
-          {option(
-            "stable",
-            `${t("stable")} (${t("recommended")})`,
-            cooldown ? t("stableText", { cooldown }) : t("stableTextNoCooldown"),
-          )}
-          {option("preview", t("preview"), t("previewText"))}
-        </RadioGroup>
-        {locked ? <FieldDescription className="text-foreground">{locked}</FieldDescription> : null}
-        <FieldDescription>{t("switchBack")}</FieldDescription>
-      </FieldSet>
-
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        {error ? (
-          <span role="alert" className="text-destructive mr-auto text-sm break-words">
-            {error}
-          </span>
-        ) : null}
-        <Button
-          type="button"
-          disabled={disabled || choice === null || choice === current}
-          onClick={() => void submit()}
-        >
-          {snapshot.savingChannel ? <Spinner /> : null}
-          {t("saveChannel")}
-        </Button>
-      </div>
+      {status?.automaticBlocked ? (
+        <Alert>
+          <AlertDescription>{status.automaticBlocked}</AlertDescription>
+        </Alert>
+      ) : null}
+      {status?.channelLocked && !status.manualSources ? (
+        <p className="text-sm">{status.channelLocked}</p>
+      ) : null}
+      {status?.channel === "preview" && status.channelLocked === null ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="button" disabled={busy} onClick={() => void submit()}>
+            {snapshot.savingChannel ? <Spinner /> : null}
+            {t("switchStable")}
+          </Button>
+          {error ? (
+            <span role="alert" className="text-destructive text-sm break-words">
+              {error}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+      {status && response.reachable ? (
+        <section className="grid gap-3 border-t pt-5 text-sm">
+          <div className="grid gap-1">
+            <h3 className="font-medium">{t("oneTime")}</h3>
+            <p className="text-muted-foreground">{t(canChoose ? "oneTimeHint" : "hostRequired")}</p>
+          </div>
+          {canChoose
+            ? (["unstable", "main"] as const).map((source) => {
+                const offer = status[source];
+                return (
+                  <div key={source} className="grid min-w-0 gap-2 rounded-lg border p-4">
+                    <h4 className="font-medium">{t(source)}</h4>
+                    <p className="text-muted-foreground">
+                      {t(source === "main" ? "mainHelp" : "unstableHelp")}
+                    </p>
+                    {offer ? (
+                      <>
+                        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <code>{offer.revision.slice(0, 12)}</code>
+                          <time dateTime={offer.publishedAt}>
+                            {formatDateTime(offer.publishedAt, controller.dateLocale, controller.timeZone)}
+                          </time>
+                          <ReleaseNotesLink controller={controller} update={offer} />
+                        </p>
+                        {offer.failed ? <p className="text-destructive break-words">{offer.failed}</p> : null}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="w-fit max-w-full"
+                          disabled={busy || snapshot.checking || Boolean(status.error)}
+                          onClick={() => setTarget(offer)}
+                        >
+                          {t("selectVersion", { version: offer.version })}
+                        </Button>
+                      </>
+                    ) : (
+                      <p className="text-muted-foreground">{t("notAvailable")}</p>
+                    )}
+                  </div>
+                );
+              })
+            : null}
+        </section>
+      ) : null}
+      <ConfirmInstall
+        controller={controller}
+        target={confirmedOffer ? { update: confirmedOffer, anyway: false } : null}
+        onCancel={() => setTarget(null)}
+        onConfirm={(update) => {
+          setTarget(null);
+          void controller.install(update);
+        }}
+      />
     </div>
   );
 }

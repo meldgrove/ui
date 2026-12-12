@@ -114,6 +114,18 @@ function Root() {
       <AppFrame
         key={app.key}
         app={{ name: app.name, icon: <Icon />, description: app.organization }}
+        applications={
+          new URLSearchParams(location.search).has("switcher")
+            ? [
+                { id: "people", name: "People", origin: "https://people.example.org" },
+                {
+                  id: "events",
+                  name: "Events and community registration",
+                  origin: "https://events.example.org",
+                },
+              ]
+            : undefined
+        }
         nav={navOf(app)}
         pathname={path}
         link={HashLink}

@@ -3,6 +3,7 @@ import { defineMessages } from "../lib/i18n-core.ts";
 /** Texts of the app frame: sidebar, header, search, user menu and shortcuts. */
 export const frameMessages = defineMessages({
   en: {
+    switchApps: "Switch apps",
     skip: "Skip to content",
     ctrl: "Ctrl",
     navigation: "Main",
@@ -39,6 +40,7 @@ export const frameMessages = defineMessages({
     openSettings: "Open Settings",
   },
   de: {
+    switchApps: "App wechseln",
     skip: "Zum Inhalt springen",
     ctrl: "Strg",
     navigation: "Hauptnavigation",

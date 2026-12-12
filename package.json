@@ -2,7 +2,7 @@
   "name": "@meldgrove/ui",
   "version": "0.0.0",
   "description": "The shared interface of the Meldgrove apps: theme, components and the update button.",
-  "license": "Apache-2.0",
+  "license": "AGPL-3.0-only",
   "author": "Simon Schubert",
   "repository": {
     "type": "git",
