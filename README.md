@@ -233,8 +233,7 @@ import { AboutCard, AppearanceCard, KeyboardShortcutsCard } from "@meldgrove/ui/
 ```
 
 `KeyboardShortcutsCard` without props keeps the choice in the browser, and
-the frame follows it. A private repository (CRM) links to
-`https://github.com/meldgrove` instead.
+the frame follows it. Link the About card to the app’s public repository.
 
 ## Colors
 
@@ -464,4 +463,5 @@ accent.
 
 ## License
 
-[Apache License 2.0](LICENSE).
+Licensed under the [GNU Affero General Public License, version 3 only](LICENSE)
+(`AGPL-3.0-only`).
