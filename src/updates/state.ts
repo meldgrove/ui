@@ -156,10 +156,11 @@ export function hasPanel(
   return state === "available" || state === "attention" || state === "failed" || state === "installing";
 }
 
-/** Whether an Update can be installed from the popover: not in mode off, and an attention offer only while the channel is not locked. */
+/** Whether an Update can be installed from the popover: not in mode off, and an attention offer only when the host can install it. */
 export function canInstall(status: UpdaterStatus, update: Update): boolean {
-  if (status.mode === "off") return false;
-  return update !== status.attention || status.channelLocked === null;
+  if (status.mode === "off" || update.preview) return false;
+  // A Stable-only updater locks its channel even on a version-pinning host.
+  return update !== status.attention || (status.canInstallAttention ?? status.channelLocked === null);
 }
 
 /**

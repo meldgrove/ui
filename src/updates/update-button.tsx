@@ -56,7 +56,7 @@ function StateIcon({ state }: { state: ButtonState }) {
 }
 
 /** The release notes of a release, or the changes (compare view) of a preview. */
-function ReleaseNotesLink({ controller, update }: { controller: UpdatesController; update: Update }) {
+export function ReleaseNotesLink({ controller, update }: { controller: UpdatesController; update: Update }) {
   if (!update.url) return null;
   return (
     <a
@@ -65,7 +65,7 @@ function ReleaseNotesLink({ controller, update }: { controller: UpdatesControlle
       rel="noreferrer"
       className="text-primary inline-flex w-fit items-center gap-1 text-sm font-medium underline-offset-4 hover:underline"
     >
-      {controller.t(update.preview ? "changes" : "releaseNotes")}
+      {controller.t(update.preview && update.source !== "unstable" ? "changes" : "releaseNotes")}
       <ExternalLink className="size-3.5" aria-hidden />{" "}
       <span className="sr-only">{controller.t("opensInNewTab")}</span>
     </a>
@@ -237,7 +237,9 @@ function UpdatePanel(props: PanelProps) {
         <UpdateSummary controller={controller} snapshot={snapshot} update={available} />
         <ReplacedFailure controller={controller} snapshot={snapshot} />
         <ReleaseNotesLink controller={controller} update={available} />
-        {!installable ? (
+        {available.preview ? (
+          <p className="text-sm">{t("legacyPreview")}</p>
+        ) : !installable ? (
           <OffNote controller={controller} />
         ) : (
           <>
@@ -290,7 +292,12 @@ function UpdatePanel(props: PanelProps) {
     <div className="grid gap-3">
       {body}
       <div className={cn("text-muted-foreground grid gap-1 text-xs", body ? "border-t pt-3" : null)}>
-        <p>{t("installedFooter", { version: running ?? t("development"), channel: t(status.channel) })}</p>
+        <p>
+          {t("installedFooter", {
+            version: running ?? t("development"),
+            channel: t(status.installedSource ?? status.channel),
+          })}
+        </p>
         <p className="flex flex-wrap items-center gap-x-2">
           <span aria-live="polite">
             {snapshot.checking
@@ -321,7 +328,7 @@ function UpdatePanel(props: PanelProps) {
 }
 
 /** Asks before an installation; for a release with upgrade steps, names its release notes. */
-function ConfirmInstall(props: {
+export function ConfirmInstall(props: {
   controller: UpdatesController;
   target: { update: Update; anyway: boolean } | null;
   onCancel: () => void;
@@ -342,6 +349,14 @@ function ConfirmInstall(props: {
                   : t("confirmTitle", { version: target.update.version })}
               </AlertDialogTitle>
               <AlertDialogDescription>
+                {target.update.source ? (
+                  <>
+                    {t("confirmManual", {
+                      source: t(target.update.source),
+                      revision: target.update.revision?.slice(0, 12) ?? "",
+                    })}{" "}
+                  </>
+                ) : null}
                 {target.anyway ? `${t("confirmAnywayText", { app: controller.appName })} ` : null}
                 {t("confirmText", { app: controller.appName })}
               </AlertDialogDescription>
@@ -350,7 +365,7 @@ function ConfirmInstall(props: {
             <AlertDialogFooter>
               <AlertDialogCancel>{c("cancel")}</AlertDialogCancel>
               <AlertDialogAction
-                variant={target.anyway ? "destructive" : "default"}
+                variant={target.anyway || target.update.source ? "destructive" : "default"}
                 onClick={() => props.onConfirm(target.update)}
               >
                 {t("install")}

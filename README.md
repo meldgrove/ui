@@ -367,9 +367,14 @@ export async function POST(request: Request) {
 }
 ```
 
-- `respond` checks the body (`{"version"}` of the contract's pattern,
-  `{"channel": "stable" | "preview"}`) and answers 400 otherwise. Answers
-  are never cached (`Cache-Control: no-store`).
+- Automatic updates use Stable. Older Preview subscriptions can switch back
+  with `{"channel":"stable"}`. Install a Stable release with `{"version":"0.2.1"}`.
+- On supported hosts, settings offer one-time installs of an Unstable
+  release candidate or a build from main. The admin confirms the build.
+  Forward the exact `version`, `source` (`unstable` or `main`) and full
+  `digest` of the offer. A changed offer needs a fresh check and confirmation.
+  The handler rejects malformed selections with 400. Responses use
+  `Cache-Control: no-store`.
 - The updater answers 401 when its `API_TOKEN` is set and the app sends
   none or another token; the error names `UPDATER_TOKEN`.
 - Bundle it into the server; do not install it there. In a repository with

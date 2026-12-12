@@ -194,23 +194,46 @@ describe("UpdateButton", () => {
 });
 
 describe("UpdatesSettingsCard", () => {
-  it("shows the version, the channel and when updates install, and saves a channel", async () => {
+  it("shows the Stable schedule and offers a one-way migration from legacy Preview", async () => {
     const user = userEvent.setup();
     const transport = fakeTransport({
-      status: () => ok(response(status({ window: "02:00-05:00" }))),
-      channel: () => ok(response(status({ channel: "preview" }))),
+      status: () => ok(response(status({ channel: "preview" }))),
+      channel: () => ok(response(status({ window: "02:00-05:00" }))),
     });
     renderWith(transport, "en", <UpdatesSettingsCard />);
+    await user.click(await screen.findByRole("button", { name: "Switch to Stable" }));
     expect(
       await screen.findByText(
         "On: releases install automatically after 3 days, between 02:00 and 05:00 (UTC).",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText("New versions of Meldgrove Example and how they install.")).toBeInTheDocument();
-    await user.click(screen.getByRole("radio", { name: "Preview" }));
-    await user.click(screen.getByRole("button", { name: "Save channel" }));
-    await waitFor(() => expect(transport.count("channel")).toBe(1));
-    expect(await screen.findByText("Preview", { selector: "dd" })).toBeInTheDocument();
+    expect(transport.requests.find((r) => r.action === "channel")?.body).toEqual({ channel: "stable" });
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Switch to Stable" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["main", "0.2.1-main.2"],
+    ["unstable", "0.2.1-rc.1"],
+  ] as const)("confirms one %s build and sends its pinned digest", async (source, version) => {
+    const user = userEvent.setup();
+    const digest = "sha256:" + "a".repeat(64);
+    const revision = "1".repeat(40);
+    const offer = release(version, { source, digest, revision, preview: true, installsAt: null });
+    const result = response(status({ manualSources: true, [source]: offer }));
+    const transport = fakeTransport({ status: () => ok(result), install: () => ok(result, 202) });
+    renderWith(transport, "en", <UpdatesSettingsCard />);
+    const choose = await screen.findByRole("button", { name: "Install " + version + "…" });
+    await user.click(choose);
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(version);
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(revision.slice(0, 12));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(transport.count("install")).toBe(0);
+    await user.click(choose);
+    await user.click(screen.getByRole("button", { name: "Install" }));
+    await waitFor(() => expect(transport.count("install")).toBe(1));
+    expect(transport.requests.find((r) => r.action === "install")?.body).toEqual({ source, version, digest });
+    expect(transport.count("channel")).toBe(0);
   });
 
   it("disables the channel while the platform locks it, and says why", async () => {
@@ -219,7 +242,7 @@ describe("UpdatesSettingsCard", () => {
     });
     renderWith(transport, "en", <UpdatesSettingsCard />);
     expect(await screen.findByText("The image tag `0.2` decides.")).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "Preview" })).toBeDisabled();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
     expect(screen.getByText("The platform installs them (deploy link).")).toBeInTheDocument();
   });
 
