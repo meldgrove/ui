@@ -78,3 +78,29 @@ test("sign-in page", async ({ page }) => {
   await open(page, "", "/sign-in");
   await expect(page).toHaveScreenshot("sign-in.png");
 });
+
+test("switches apps independently of the home link", async ({ page }) => {
+  await open(page, "&switcher=1", "/");
+  const button = page.getByRole("button", { name: "Switch apps" });
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "People" })).toBeFocused();
+  await expect(page).toHaveScreenshot("frame-switcher.png");
+  await page.keyboard.press("Escape");
+  await expect(button).toBeFocused();
+});
+
+test("app switcher keeps the sidebar sheet open on Escape", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await open(page, "&switcher=1", "/");
+  await page.getByRole("button", { name: "Show or hide the sidebar" }).click();
+  const button = page.getByRole("button", { name: "Switch apps" });
+  await button.click();
+  await expect(page.getByRole("menuitem", { name: "People" })).toHaveAttribute(
+    "href",
+    "https://people.example.org",
+  );
+  await expect(page).toHaveScreenshot("phone-switcher.png");
+  await page.keyboard.press("Escape");
+  await expect(button).toBeFocused();
+});
