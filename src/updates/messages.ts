@@ -68,13 +68,23 @@ export const messages = defineMessages({
     sectionText: "New versions of {app} and how they install.",
     installedVersion: "Installed version",
     channel: "Channel",
-    recommended: "recommended",
-    stableText: "Releases. Updates that need no action install automatically after {cooldown}.",
-    stableTextNoCooldown: "Releases. Updates that need no action install automatically.",
-    previewText:
-      "Unstable: every change on main as soon as its checks pass, before it is released. New features first, and now and then a new bug. Previews have no release notes.",
-    switchBack: "Switching back to Stable keeps this version until a release is newer.",
-    saveChannel: "Save channel",
+    main: "Main",
+    unstable: "Unstable",
+    oneTime: "One-time installations",
+    oneTimeHint:
+      "Only Stable releases install automatically. Check the changes and back up the database before installing another build.",
+    unstableHelp: "A release candidate with experimental features. Some changes may be untested.",
+    mainHelp: "A build from the main branch for development. It may break the app.",
+    notAvailable: "No verified build is available.",
+    hostRequired:
+      "One-time installations need a current updater and a host configured to install exact images.",
+    selectVersion: "Install {version}…",
+    confirmManual:
+      "{source} · commit {revision}. This build may contain untested changes. Automatic updates may pause until a compatible Stable release is available.",
+    legacyPreview:
+      "This installation uses the old Preview channel. Switch to Stable and check compatibility before changing versions.",
+    switchStable: "Switch to Stable",
+    automaticPaused: "Automatic updates paused",
     channelSaved: "Channel saved",
     channelNotSaved: "The update service did not switch the channel.",
     automatic: "Automatic installs",
@@ -165,15 +175,25 @@ export const messages = defineMessages({
     sectionText: "Neue Versionen von {app} und wie sie installiert werden.",
     installedVersion: "Installierte Version",
     channel: "Kanal",
-    recommended: "empfohlen",
-    stableText:
-      "Veröffentlichte Versionen. Updates ohne nötige Schritte werden nach {cooldown} automatisch installiert.",
-    stableTextNoCooldown:
-      "Veröffentlichte Versionen. Updates ohne nötige Schritte werden automatisch installiert.",
-    previewText:
-      "Instabil: jede Änderung auf main, sobald ihre Prüfungen bestanden sind, noch vor der Veröffentlichung. Neues zuerst, und ab und zu ein neuer Fehler. Vorschauen haben keine Versionshinweise.",
-    switchBack: "Zurück auf Stabil bleibt diese Version, bis eine Veröffentlichung neuer ist.",
-    saveChannel: "Kanal speichern",
+    main: "Main",
+    unstable: "Instabil",
+    oneTime: "Einmalige Installation",
+    oneTimeHint:
+      "Nur stabile Versionen werden automatisch installiert. Vor einer anderen Installation die Änderungen prüfen und die Datenbank sichern.",
+    unstableHelp:
+      "Ein Release-Kandidat mit experimentellen Funktionen. Einige Änderungen sind möglicherweise ungetestet.",
+    mainHelp:
+      "Ein Build vom Branch main für die Entwicklung. Die App funktioniert danach möglicherweise nicht mehr.",
+    notAvailable: "Kein geprüfter Build verfügbar.",
+    hostRequired:
+      "Einmalige Installationen benötigen einen aktuellen Update-Dienst und einen Server, der exakte Images installieren kann.",
+    selectVersion: "{version} installieren…",
+    confirmManual:
+      "{source} · Commit {revision}. Dieser Build kann ungetestete Änderungen enthalten. Automatische Updates können bis zur nächsten kompatiblen stabilen Version pausieren.",
+    legacyPreview:
+      "Diese Installation nutzt den bisherigen Vorschaukanal. Auf Stabil wechseln und vor dem Versionswechsel die Kompatibilität prüfen.",
+    switchStable: "Auf Stabil wechseln",
+    automaticPaused: "Automatische Updates pausiert",
     channelSaved: "Kanal gespeichert",
     channelNotSaved: "Der Update-Dienst hat den Kanal nicht gewechselt.",
     automatic: "Automatische Installation",

@@ -149,12 +149,15 @@ describe("buttonState", () => {
     expect(hasPanel("installing", response(null), pending)).toBe(true);
   });
 
-  it("offers an attention release only while the channel is not locked", () => {
+  it("requires a capable host or an unlocked legacy channel for a new series", () => {
     const attention = release("0.3.0");
     const locked = status({ mode: "platform", attention, channelLocked: "The image tag 0.2 decides." });
     expect(buttonState(response(locked), idle)).toBe("attention");
     expect(canInstall(locked, attention)).toBe(false);
+    expect(canInstall({ ...locked, mode: "host" }, attention)).toBe(false);
+    expect(canInstall({ ...locked, mode: "host", canInstallAttention: true }, attention)).toBe(true);
     expect(canInstall({ ...locked, channelLocked: null }, attention)).toBe(true);
+    expect(canInstall({ ...locked, channelLocked: null, canInstallAttention: false }, attention)).toBe(false);
     // An available update installs on the platform as well; nothing installs in mode off.
     const available = release("0.2.1");
     expect(canInstall({ ...locked, attention: null, available }, available)).toBe(true);

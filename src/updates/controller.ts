@@ -696,7 +696,7 @@ export class UpdatesController {
     this.open = true;
     this.setPending(attempt);
     const sentAt = this.clock();
-    const { answer, response } = await this.requestInstall(update.version);
+    const { answer, response } = await this.requestInstall(update);
     const current = this.pending;
     // A status may have settled it meanwhile (or another installation took its place).
     if (current?.version !== attempt.version || current.startedAt !== attempt.startedAt) {
@@ -715,12 +715,18 @@ export class UpdatesController {
    * or unclear (no update service, a network error, a timeout, an unreadable
    * answer, a sign-in page, or a 5xx): the installation may have started.
    */
-  private async requestInstall(
-    version: string,
-  ): Promise<{ answer: InstallAnswer; response: UpdatesResponse | null }> {
+  private async requestInstall({
+    version,
+    source,
+    digest,
+  }: Update): Promise<{ answer: InstallAnswer; response: UpdatesResponse | null }> {
     let answer: UpdatesAnswer;
     try {
-      answer = await this.send("install", { version }, INSTALL_TIMEOUT_MS);
+      answer = await this.send(
+        "install",
+        source ? { version, source, digest } : { version },
+        INSTALL_TIMEOUT_MS,
+      );
     } catch (error) {
       if (error instanceof SignedOutError) this.signOut("signed-out");
       return { answer: { kind: "unclear", error: errorMessage(error) }, response: null };

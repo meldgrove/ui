@@ -52,3 +52,14 @@ test("confirm dialog before an install", async ({ page }) => {
   await expect(dialog).toContainText("Install 0.2.1 now?");
   await expect(dialog).toHaveScreenshot("confirm-install.png");
 });
+
+test("one-time main confirmation names the exact build and cancels without installing", async ({ page }) => {
+  await open(page, "");
+  await page.getByRole("button", { name: "Install 0.2.1-main.5…" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText("Install 0.2.1-main.5 now?");
+  await expect(dialog).toContainText("ab7c52130f8b");
+  await expect(dialog).toHaveScreenshot("confirm-main.png");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+});
