@@ -11,6 +11,7 @@ import {
   noteOutage,
   panelState,
   reconcileDeadline,
+  selectableChannels,
   SLOW_AFTER_MS,
   staleVersion,
   startAttempt,
@@ -630,6 +631,11 @@ export class UpdatesController {
     if (isSignedOutStatus(answer.status)) this.signOut(signedOutReason(answer.status));
     const parsed = parseUpdatesResponse(answer.data);
     if (answer.status >= 200 && answer.status < 300 && parsed) {
+      // A status poll started before a save can still report the old channel.
+      if (action === "channel") {
+        this.cancelStatus();
+        this.schedule();
+      }
       this.receive(parsed, sentAt);
       return parsed;
     }
@@ -658,7 +664,7 @@ export class UpdatesController {
 
   /** Checks for new versions (only ever on request) and says what it found. */
   check = async (): Promise<void> => {
-    if (this.checkRunning) return;
+    if (this.checkRunning || this.savingChannel) return;
     this.checkRunning = true;
     this.emit();
     try {
@@ -756,11 +762,24 @@ export class UpdatesController {
 
   /** Switches the channel; true when the update service answered with the new channel. */
   setChannel = async (channel: UpdateChannel): Promise<boolean> => {
+    const { status, response, checking, pending } = this.snapshot;
+    if (
+      !status ||
+      !response?.reachable ||
+      this.stopped ||
+      pending ||
+      checking ||
+      status.installing ||
+      this.savingChannel ||
+      channel === "preview" ||
+      !selectableChannels(status).includes(channel)
+    )
+      return false;
     this.savingChannel = true;
     this.emit();
     try {
       const result = await this.post("channel", { channel });
-      return result.reachable && result.updater?.channel === channel;
+      return result.reachable && result.error === null && result.updater?.channel === channel;
     } finally {
       this.savingChannel = false;
       this.emit();

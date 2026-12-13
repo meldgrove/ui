@@ -68,11 +68,23 @@ export const messages = defineMessages({
     sectionText: "New versions of {app} and how they install.",
     installedVersion: "Installed version",
     channel: "Channel",
+    updateMode: "Update mode",
+    saveMode: "Save update mode",
+    manual: "Manual only",
+    stableMode: "Install final releases automatically. This is the default.",
+    unstableMode:
+      "Install release candidates with experimental features and newer stable releases at the next check.",
+    mainMode:
+      "Install the latest verified build from main at the next check. For development only. Changes can break the app.",
+    manualMode: "Check for updates and install them only on request.",
+    manualSchedule: "Checks continue. Use the update button to install a release.",
+    platformModes:
+      "A deploy link can only update the configured image tag. Unstable and Main require a server that can install an exact image.",
     main: "Main",
     unstable: "Unstable",
     oneTime: "One-time installations",
     oneTimeHint:
-      "Only Stable releases install automatically. Check the changes and back up the database before installing another build.",
+      "A one-time install keeps the selected update mode. Review the changes and back up the database first.",
     unstableHelp: "A release candidate with experimental features. Some changes may be untested.",
     mainHelp: "A build from the main branch for development. It may break the app.",
     notAvailable: "No verified build is available.",
@@ -85,7 +97,7 @@ export const messages = defineMessages({
       "This installation uses the old Preview channel. Switch to Stable and check compatibility before changing versions.",
     switchStable: "Switch to Stable",
     automaticPaused: "Automatic updates paused",
-    channelSaved: "Channel saved",
+    channelSaved: "Update mode saved",
     channelNotSaved: "The update service did not switch the channel.",
     automatic: "Automatic installs",
     autoReleases: "On: releases install automatically after {cooldown}.",
@@ -102,7 +114,7 @@ export const messages = defineMessages({
       "The update service takes requests from anything on the app's network, without a token. Set UPDATER_TOKEN as the {guide} explains.",
     lastCheck: "Last check",
     updaterVersion: "Updater {version}",
-    signedOut: "Sign in again as an admin to manage updates.",
+    signedOut: "Sign in again with permission to manage updates.",
     days: "{count} days",
     days_one: "1 day",
     hours: "{count} hours",
@@ -175,11 +187,23 @@ export const messages = defineMessages({
     sectionText: "Neue Versionen von {app} und wie sie installiert werden.",
     installedVersion: "Installierte Version",
     channel: "Kanal",
+    updateMode: "Update-Modus",
+    saveMode: "Update-Modus speichern",
+    manual: "Nur manuell",
+    stableMode: "Stabile Versionen automatisch installieren. Das ist die Standardeinstellung.",
+    unstableMode:
+      "Bei der nächsten Prüfung Release-Kandidaten mit experimentellen Funktionen und neuere stabile Versionen installieren.",
+    mainMode:
+      "Bei der nächsten Prüfung den neuesten geprüften Build von main installieren. Nur für die Entwicklung. Die App funktioniert danach möglicherweise nicht mehr.",
+    manualMode: "Nach Updates suchen und sie nur auf Anfrage installieren.",
+    manualSchedule: "Die Suche nach Updates läuft weiter. Installation über die Update-Schaltfläche.",
+    platformModes:
+      "Ein Deploy-Link kann nur das eingestellte Image-Tag aktualisieren. Für Instabil und Main muss der Server ein bestimmtes Image installieren können.",
     main: "Main",
     unstable: "Instabil",
     oneTime: "Einmalige Installation",
     oneTimeHint:
-      "Nur stabile Versionen werden automatisch installiert. Vor einer anderen Installation die Änderungen prüfen und die Datenbank sichern.",
+      "Eine einmalige Installation behält den Update-Modus bei. Vorher die Änderungen prüfen und die Datenbank sichern.",
     unstableHelp:
       "Ein Release-Kandidat mit experimentellen Funktionen. Einige Änderungen sind möglicherweise ungetestet.",
     mainHelp:
@@ -194,7 +218,7 @@ export const messages = defineMessages({
       "Diese Installation nutzt den bisherigen Vorschaukanal. Auf Stabil wechseln und vor dem Versionswechsel die Kompatibilität prüfen.",
     switchStable: "Auf Stabil wechseln",
     automaticPaused: "Automatische Updates pausiert",
-    channelSaved: "Kanal gespeichert",
+    channelSaved: "Update-Modus gespeichert",
     channelNotSaved: "Der Update-Dienst hat den Kanal nicht gewechselt.",
     automatic: "Automatische Installation",
     autoReleases: "An: Veröffentlichte Versionen werden nach {cooldown} automatisch installiert.",
@@ -211,7 +235,7 @@ export const messages = defineMessages({
       "Der Update-Dienst nimmt Anfragen von allem im Netzwerk der App an, ohne Token. Setze UPDATER_TOKEN, wie es die {guide} erklärt.",
     lastCheck: "Letzte Prüfung",
     updaterVersion: "Updater {version}",
-    signedOut: "Melde dich erneut als Admin an, um Updates zu verwalten.",
+    signedOut: "Melde dich erneut mit der Berechtigung für Updates an.",
     // Dative after "nach": "nach 3 Tagen".
     days: "{count} Tagen",
     days_one: "1 Tag",

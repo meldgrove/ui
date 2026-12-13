@@ -428,19 +428,23 @@ describe("UpdatesController", () => {
   });
 
   it("saves a channel only when the update service answers with it", async () => {
+    const host = status({ channels: ["stable", "main"], manualSources: true });
     const transport = fakeTransport({
-      status: () => ok(response(status())),
-      channel: () => ok(response(status({ channel: "preview" }))),
+      status: () => ok(response(host)),
+      channel: () => ok(response({ ...host, channel: "main" })),
     });
     const { controller } = setup(transport);
     controller.start();
     await vi.advanceTimersByTimeAsync(0);
-    await expect(controller.setChannel("preview")).resolves.toBe(true);
-    expect(transport.requests.at(-1)).toMatchObject({ action: "channel", body: { channel: "preview" } });
-    transport.on("channel", () => ok(response(status({ channel: "stable" }))));
     await expect(controller.setChannel("preview")).resolves.toBe(false);
+    await expect(controller.setChannel("manual")).resolves.toBe(false);
+    expect(transport.count("channel")).toBe(0);
+    await expect(controller.setChannel("main")).resolves.toBe(true);
+    expect(transport.requests.at(-1)).toMatchObject({ action: "channel", body: { channel: "main" } });
+    transport.on("channel", () => ok(response(host)));
+    await expect(controller.setChannel("main")).resolves.toBe(false);
     transport.on("channel", () => ok({ ...response(status()), error: "Locked by the platform." }, 409));
-    await expect(controller.setChannel("preview")).rejects.toThrow("Locked by the platform.");
+    await expect(controller.setChannel("main")).rejects.toThrow("Locked by the platform.");
     controller.dispose();
   });
 

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Alert, AlertDescription } from "../components/alert.tsx";
 import { Badge } from "../components/badge.tsx";
 import { Button } from "../components/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/card.tsx";
 import { ConfirmInstall, ReleaseNotesLink } from "./update-button.tsx";
+import { RadioGroup, RadioGroupItem } from "../components/radio-group.tsx";
 import { Spinner } from "../components/spinner.tsx";
 import { LoadingState } from "../components/states.tsx";
 import { errorMessage, type Translate } from "../lib/i18n.tsx";
@@ -13,8 +14,8 @@ import type { messages } from "./messages.ts";
 import type { UpdatesController } from "./controller.ts";
 import { useGuideUrl, useUpdatesController, useUpdatesSnapshot } from "./react.tsx";
 import { formatDateTime, formatRelative } from "../lib/format.ts";
-import { cooldownParts, windowParts } from "./state.ts";
-import type { ManualUpdate, UpdaterStatus } from "./types.ts";
+import { availableUpdate, cooldownParts, selectableChannels, windowParts } from "./state.ts";
+import type { ManualUpdate, SelectableChannel, UpdaterStatus } from "./types.ts";
 
 type T = Translate<(typeof messages)["en"]>;
 
@@ -25,17 +26,93 @@ function cooldownText(t: T, cooldown: string | null) {
 
 /** When updates install by themselves on this server. */
 export function automaticText(t: T, status: UpdaterStatus): string {
-  if (status.mode === "off" || !status.automatic) return t("autoOff");
+  if (status.mode === "off") return t("autoOff");
+  if (status.channel === "manual") return t("manualSchedule");
+  if (!status.automatic) return t("autoOff");
   if (status.automaticBlocked) return t("automaticPaused");
   if (status.channel === "preview") return t("legacyPreview");
-  if (status.mode === "platform") return t("autoPlatform");
+  if (status.mode === "platform" && !status.channels) return t("autoPlatform");
   const window = windowParts(status.window);
   const range = window ? { ...window, timezone: status.timezone } : null;
-  const cooldown = cooldownText(t, status.cooldown);
+  const cooldown = status.channel === "stable" ? cooldownText(t, status.cooldown) : null;
   if (cooldown) {
     return range ? t("autoReleasesWindow", { cooldown, ...range }) : t("autoReleases", { cooldown });
   }
   return range ? t("autoNextCheckWindow", range) : t("autoNextCheck");
+}
+
+/** A draft belongs to the current saved channel and host capabilities. */
+function ChannelChoice({
+  status,
+  channels,
+  busy,
+  saving,
+  submit,
+  t,
+}: {
+  status: UpdaterStatus;
+  channels: SelectableChannel[];
+  busy: boolean;
+  saving: boolean;
+  submit: (channel: SelectableChannel) => void;
+  t: T;
+}) {
+  const id = useId();
+  const [choice, setChoice] = useState<SelectableChannel | null>(null);
+  if (!channels.length) return null;
+  if (status.channel === "preview") {
+    return (
+      <Button className="w-fit" type="button" disabled={busy} onClick={() => submit("stable")}>
+        {saving ? <Spinner /> : null}
+        {t("switchStable")}
+      </Button>
+    );
+  }
+  return (
+    <section className="grid gap-3 border-t pt-5 text-sm">
+      <h3 id={id} className="font-medium">
+        {t("updateMode")}
+      </h3>
+      <RadioGroup
+        aria-labelledby={id}
+        disabled={busy}
+        value={choice ?? status.channel}
+        onValueChange={(value) => setChoice(channels.find((channel) => channel === value) ?? null)}
+        className="gap-1"
+      >
+        {channels.map((channel) => (
+          <label
+            key={channel}
+            className="hover:bg-muted/50 has-data-[state=checked]:bg-muted flex cursor-pointer items-start gap-3 rounded-md px-3 py-2 has-disabled:cursor-default"
+          >
+            <RadioGroupItem
+              value={channel}
+              className="mt-0.5"
+              aria-label={t(channel)}
+              aria-describedby={id + channel}
+            />
+            <span className="grid gap-0.5">
+              <span className="font-medium">{t(channel)}</span>
+              <span id={id + channel} className="text-muted-foreground">
+                {t(`${channel}Mode`)}
+              </span>
+            </span>
+          </label>
+        ))}
+      </RadioGroup>
+      {status.mode === "platform" ? <p className="text-muted-foreground">{t("platformModes")}</p> : null}
+      <Button
+        className="w-fit"
+        type="button"
+        size="sm"
+        disabled={busy || !choice || choice === status.channel}
+        onClick={() => choice && submit(choice)}
+      >
+        {saving ? <Spinner /> : null}
+        {t("saveMode")}
+      </Button>
+    </section>
+  );
 }
 
 /**
@@ -51,30 +128,21 @@ export function UpdatesSettings() {
   const [target, setTarget] = useState<ManualUpdate | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { response, status } = snapshot;
+  const channels = status ? selectableChannels(status) : [];
+  const available = status ? availableUpdate(status) : null;
   const busy = Boolean(snapshot.pending || status?.installing || snapshot.savingChannel || snapshot.stopped);
   const canChoose = status?.manualSources && status.mode === "host" && response?.reachable;
-  const selected = target && canChoose ? status[target.source] : null;
-  const confirmedOffer =
-    selected &&
-    selected.version === target?.version &&
-    selected.digest === target.digest &&
-    selected.revision === target.revision &&
-    !busy &&
-    !status?.error
-      ? selected
-      : null;
 
   if (!response) {
     if (snapshot.stopped) return <p className="text-muted-foreground text-sm">{t("signedOut")}</p>;
     return <LoadingState />;
   }
 
-  const submit = async () => {
-    if (busy || status?.channel !== "preview") return;
+  const submit = async (channel: SelectableChannel) => {
+    if (busy || !channels.includes(channel)) return;
     setError(null);
     try {
-      // Only confirm a migration once the updater reports Stable.
-      const saved = await controller.setChannel("stable");
+      const saved = await controller.setChannel(channel);
       const latest = controller.getSnapshot().response;
       if (!latest?.reachable || !latest.updater) return setError(latest?.error ?? t("unreachable"));
       if (!saved) return setError(t("channelNotSaved"));
@@ -93,9 +161,9 @@ export function UpdatesSettings() {
           {status?.installedSource && status.installedSource !== "stable" ? (
             <Badge variant="outline">{t(status.installedSource)}</Badge>
           ) : null}
-          {status?.available ? (
+          {available ? (
             <Badge variant="secondary">
-              {t("available")} · {status.available.version}
+              {t("available")} · {available.version}
             </Badge>
           ) : status?.attention ? (
             <Badge variant="outline">{t("attention", { version: status.attention.version })}</Badge>
@@ -124,6 +192,8 @@ export function UpdatesSettings() {
                   variant="link"
                   size="xs"
                   className="h-auto p-0"
+                  type="button"
+                  disabled={busy}
                   onClick={() => void controller.check()}
                 >
                   {t("checkNow")}
@@ -164,23 +234,24 @@ export function UpdatesSettings() {
           <AlertDescription>{status.automaticBlocked}</AlertDescription>
         </Alert>
       ) : null}
-      {status?.channelLocked && !status.manualSources ? (
-        <p className="text-sm">{status.channelLocked}</p>
-      ) : null}
-      {status?.channel === "preview" && status.channelLocked === null ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" disabled={busy} onClick={() => void submit()}>
-            {snapshot.savingChannel ? <Spinner /> : null}
-            {t("switchStable")}
-          </Button>
-          {error ? (
-            <span role="alert" className="text-destructive text-sm break-words">
-              {error}
-            </span>
-          ) : null}
-        </div>
-      ) : null}
+      {status?.channelLocked ? <p className="text-sm">{status.channelLocked}</p> : null}
       {status && response.reachable ? (
+        <ChannelChoice
+          key={status.channel + channels.join(",")}
+          status={status}
+          channels={channels}
+          t={t}
+          busy={busy || snapshot.checking}
+          saving={snapshot.savingChannel}
+          submit={(channel) => void submit(channel)}
+        />
+      ) : null}
+      {error ? (
+        <p role="alert" className="text-destructive text-sm break-words">
+          {error}
+        </p>
+      ) : null}
+      {status && response.reachable && !(status.mode === "platform" && channels.length > 0) ? (
         <section className="grid gap-3 border-t pt-5 text-sm">
           <div className="grid gap-1">
             <h3 className="font-medium">{t("oneTime")}</h3>
@@ -227,7 +298,7 @@ export function UpdatesSettings() {
       ) : null}
       <ConfirmInstall
         controller={controller}
-        target={confirmedOffer ? { update: confirmedOffer, anyway: false } : null}
+        target={target ? { update: target, anyway: false } : null}
         onCancel={() => setTarget(null)}
         onConfirm={(update) => {
           setTarget(null);

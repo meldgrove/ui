@@ -21,7 +21,14 @@ import { common, translate } from "../lib/i18n.tsx";
 import { cn } from "../lib/utils.ts";
 import { runningVersion, type UpdatesController, type UpdatesSnapshot } from "./controller.ts";
 import { useGuideUrl, useUpdatesController, useUpdatesSnapshot } from "./react.tsx";
-import { canInstall, failureOf, noteSummary, replacedFailure, type ButtonState } from "./state.ts";
+import {
+  availableUpdate,
+  canInstall,
+  failureOf,
+  noteSummary,
+  replacedFailure,
+  type ButtonState,
+} from "./state.ts";
 import type { Update } from "./types.ts";
 
 type Props = { controller: UpdatesController; snapshot: UpdatesSnapshot };
@@ -122,7 +129,9 @@ function UpdateSummary({ controller, snapshot, update }: Props & { update: Updat
             · {formatRelative(update.publishedAt, controller.locale, snapshot.now)}
           </span>
         ) : null}
-        {update.preview ? <Badge variant="secondary">{controller.t("preview")}</Badge> : null}
+        {update.preview ? (
+          <Badge variant="secondary">{controller.t(update.source ?? "preview")}</Badge>
+        ) : null}
       </p>
       {notes.length > 0 ? (
         <ul className="grid list-disc gap-1 pl-4 text-sm">
@@ -168,7 +177,8 @@ function UpdatePanel(props: PanelProps) {
   const { shown: state, status } = snapshot;
   const running = runningVersion(snapshot.response);
   const failure = failureOf(snapshot.response, snapshot.recent);
-  const update = status?.available ?? status?.attention;
+  const available = status && availableUpdate(status);
+  const update = available ?? status?.attention;
   // Mode off: the popover shows the update, but nothing can install from here.
   const installable = status?.mode !== "off";
   let body: ReactNode = null;
@@ -228,16 +238,15 @@ function UpdatePanel(props: PanelProps) {
         ) : null}
       </>
     );
-  } else if (state === "available" && status.available) {
-    const available = status.available;
-    const installsAt = available.installsAt;
+  } else if (state === "available" && available) {
+    const installsAt = status.automatic ? available.installsAt : null;
     body = (
       <>
         <Title>{t("available")}</Title>
         <UpdateSummary controller={controller} snapshot={snapshot} update={available} />
         <ReplacedFailure controller={controller} snapshot={snapshot} />
         <ReleaseNotesLink controller={controller} update={available} />
-        {available.preview ? (
+        {available.preview && !available.source ? (
           <p className="text-sm">{t("legacyPreview")}</p>
         ) : !installable ? (
           <OffNote controller={controller} />
@@ -252,7 +261,12 @@ function UpdatePanel(props: PanelProps) {
                   : t("installsNextCheck")}
               </p>
             ) : null}
-            <Button size="sm" className="w-full" onClick={() => props.onInstall(available, false)}>
+            <Button
+              size="sm"
+              className="w-full"
+              disabled={!canInstall(status, available) || snapshot.checking || snapshot.savingChannel}
+              onClick={() => props.onInstall(available, false)}
+            >
               {t("installNow")}
             </Button>
           </>
@@ -334,7 +348,26 @@ export function ConfirmInstall(props: {
   onCancel: () => void;
   onConfirm: (update: Update) => void;
 }) {
-  const { controller, target } = props;
+  const { controller } = props;
+  const snapshot = useUpdatesSnapshot();
+  const offer = props.target?.update;
+  const selected = offer?.source && snapshot.status?.[offer.source];
+  // A new check or another installation may have replaced the build since the dialog opened.
+  const target =
+    !offer?.source ||
+    (selected &&
+      selected.version === offer.version &&
+      selected.digest === offer.digest &&
+      selected.revision === offer.revision &&
+      snapshot.status &&
+      canInstall(snapshot.status, selected) &&
+      snapshot.response?.reachable &&
+      !snapshot.pending &&
+      !snapshot.status.installing &&
+      !snapshot.stopped &&
+      !snapshot.savingChannel)
+      ? props.target
+      : null;
   const t = controller.t;
   const c = translate(common, controller.locale);
   return (
@@ -402,7 +435,7 @@ export function UpdateButton({ className }: { className?: string }) {
     checking: t("checking"),
     off: t("off"),
     failed: t("failed", { version: failure?.version ?? "" }),
-    available: `${t("available")} · ${status?.available?.version ?? ""}`,
+    available: `${t("available")} · ${status ? (availableUpdate(status)?.version ?? "") : ""}`,
     attention: t("attention", { version: status?.attention?.version ?? "" }),
     current: running ? t("upToDateVersion", { version: running }) : t("upToDate"),
   };

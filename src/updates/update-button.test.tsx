@@ -69,6 +69,32 @@ describe("UpdateButton", () => {
     expect(await screen.findByText("Installing 0.2.1…")).toBeInTheDocument();
   });
 
+  it("shows the scheduled build, confirms its digest and drops the dialog when the offer changes", async () => {
+    const user = userEvent.setup();
+    const build = {
+      ...release("0.2.2-main.1"),
+      source: "main" as const,
+      preview: true,
+      publishedAt: "2026-11-18T08:00:00Z",
+      installsAt: "2026-11-19T02:00:00Z",
+      revision: "a".repeat(40),
+      digest: "sha256:" + "b".repeat(64),
+    };
+    const host = status({ channel: "main", manualSources: true, main: build, available: release("0.2.1") });
+    const transport = fakeTransport({ status: () => ok(response(host)) });
+    const { controller } = renderWith(transport);
+    await user.click(await screen.findByRole("button", { name: "Update available · 0.2.2-main.1" }));
+    expect(await screen.findByText(/Installs automatically/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Install now" }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(build.revision.slice(0, 12));
+    transport.on("status", () =>
+      ok(response({ ...host, main: { ...build, digest: "sha256:" + "c".repeat(64) } })),
+    );
+    await controller.fetchStatus();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(transport.count("install")).toBe(0);
+  });
+
   it("asks before a release with upgrade steps and names the release notes", async () => {
     const user = userEvent.setup();
     const transport = fakeTransport({ status: () => ok(response(status({ attention: release("0.3.0") }))) });
@@ -194,6 +220,93 @@ describe("UpdateButton", () => {
 });
 
 describe("UpdatesSettingsCard", () => {
+  it("saves only the chosen mode and keeps manual installs available", async () => {
+    const user = userEvent.setup();
+    const host = status({
+      channels: ["stable", "unstable", "main", "manual"],
+      manualSources: true,
+      available: release("0.2.1"),
+    });
+    const transport = fakeTransport({
+      status: () => ok(response(host)),
+      channel: () => ok(response({ ...host, channel: "manual", automatic: false })),
+    });
+    const { notices } = renderWith(
+      transport,
+      "en",
+      <>
+        <UpdateButton />
+        <UpdatesSettingsCard />
+      </>,
+    );
+    expect(await screen.findByRole("radio", { name: "Stable" })).toBeChecked();
+    expect(screen.getAllByRole("radio")).toHaveLength(4);
+    const save = screen.getByRole("button", { name: "Save update mode" });
+    expect(save).toBeDisabled();
+    await user.click(screen.getByRole("radio", { name: "Manual only" }));
+    expect(transport.count("channel")).toBe(0);
+    await user.click(save);
+    await waitFor(() => expect(notices).toEqual([{ kind: "success", title: "Update mode saved" }]));
+    expect(transport.requests.at(-1)).toMatchObject({ action: "channel", body: { channel: "manual" } });
+    expect(screen.getByRole("radio", { name: "Manual only" })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Save update mode" })).toBeDisabled();
+    expect(screen.getByText(/Checks continue/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Update available · 0.2.1" }));
+    expect(await screen.findByRole("button", { name: "Install now" })).toBeEnabled();
+    expect(transport.count("install")).toBe(0);
+  });
+
+  it.each(["unstable", "main"] as const)(
+    "shows the window without a Stable cooldown for %s",
+    async (channel) => {
+      const host = status({
+        channel,
+        channels: ["stable", "unstable", "main", "manual"],
+        manualSources: true,
+        window: "02:00-05:00",
+      });
+      const transport = fakeTransport({ status: () => ok(response(host)) });
+      renderWith(transport, "en", <UpdatesSettingsCard />);
+      expect(
+        await screen.findByText(
+          "On: updates install automatically at the next check, between 02:00 and 05:00 (UTC).",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/3 days/)).not.toBeInTheDocument();
+    },
+  );
+
+  it("offers only Stable and Manual on a platform and reports a refused save", async () => {
+    const user = userEvent.setup();
+    const platform = status({ mode: "platform", channels: ["stable", "manual"] });
+    const transport = fakeTransport({
+      status: () => ok(response(platform)),
+      channel: () => ok({ ...response(platform), error: "Already installing." }, 409),
+    });
+    const { notices } = renderWith(transport, "en", <UpdatesSettingsCard />);
+    expect(await screen.findByText(/A deploy link can only/)).toBeInTheDocument();
+    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    expect(screen.queryByRole("radio", { name: "Main" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Manual only" }));
+    await user.click(screen.getByRole("button", { name: "Save update mode" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Already installing.");
+    expect(notices).toEqual([]);
+  });
+
+  it("leaves a one-time host without advertised modes and an off host read-only", async () => {
+    const host = status({ manualSources: true });
+    const transport = fakeTransport({ status: () => ok(response(host)) });
+    const { controller } = renderWith(transport, "en", <UpdatesSettingsCard />);
+    expect(await screen.findByText("Stable")).toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    await expect(controller.setChannel("main")).resolves.toBe(false);
+    transport.on("status", () => ok(response({ ...host, mode: "off", channels: ["stable", "manual"] })));
+    await controller.fetchStatus();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    await expect(controller.setChannel("manual")).resolves.toBe(false);
+    expect(transport.count("channel")).toBe(0);
+  });
+
   it("shows the Stable schedule and offers a one-way migration from legacy Preview", async () => {
     const user = userEvent.setup();
     const transport = fakeTransport({
@@ -297,6 +410,6 @@ describe("UpdatesSettingsCard", () => {
   it("asks to sign in again when the routes refuse before any status", async () => {
     const transport = fakeTransport({ status: () => ok({ error: "Not found." }, 404) });
     renderWith(transport, "en", <UpdatesSettingsCard />);
-    expect(await screen.findByText("Sign in again as an admin to manage updates.")).toBeInTheDocument();
+    expect(await screen.findByText("Sign in again with permission to manage updates.")).toBeInTheDocument();
   });
 });

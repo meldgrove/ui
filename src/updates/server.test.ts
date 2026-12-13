@@ -1,14 +1,19 @@
 // @vitest-environment node
 import { readdirSync, readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createUpdatesHandler, type UpdatesAction, type UpdatesHandlerOptions } from "./server.ts";
+import {
+  confirmedUpdateChannel,
+  createUpdatesHandler,
+  type UpdatesAction,
+  type UpdatesHandlerOptions,
+} from "./server.ts";
 import { startFakeUpdater, updaterStatus, type FakeUpdater } from "./testing.ts";
-import type { UpdatesResponse } from "./types.ts";
+import { SELECTABLE_CHANNELS, type UpdateChannel, type UpdatesResponse } from "./types.ts";
 
 type Ask =
   | { call: "status" | "check" }
   | { call: "install"; version: string }
-  | { call: "channel"; channel: "stable" | "preview" };
+  | { call: "channel"; channel: UpdateChannel };
 
 /** One route through the handler, as status code and JSON body. */
 async function askUpdater(options: UpdatesHandlerOptions, ask: Ask) {
@@ -321,7 +326,13 @@ describe("the route bodies", () => {
       expect((await answerTo("install", JSON.stringify(body))).status).toBe(400);
     }
     expect((await answerTo("channel", '{"channel":"stable"}')).status).toBe(200);
-    for (const body of [null, '{"channel":"preview"}', '{"channel":"beta"}', '{"channel":["stable"]}']) {
+    for (const body of [
+      null,
+      '{"channel":"preview"}',
+      '{"channel":"beta"}',
+      '{"channel":["stable"]}',
+      '{"channel":"stable","extra":false}',
+    ]) {
       expect((await answerTo("channel", body)).status).toBe(400);
     }
     expect((await answerTo("check", '{"anything":true}')).status).toBe(200);
@@ -332,6 +343,39 @@ describe("the route bodies", () => {
       "/v1/channel",
       "/v1/check",
     ]);
+  });
+
+  it.each(SELECTABLE_CHANNELS)("forwards %s and lets the app audit a confirmed change", async (channel) => {
+    const data = updaterStatus({ channel, channels: [...SELECTABLE_CHANNELS] });
+    updater.respond(() => ({ body: data }));
+    const request = new Request("http://app.test/", { method: "POST", body: JSON.stringify({ channel }) });
+    const answer = await createUpdatesHandler(options).respond("channel", request);
+    expect(updater.calls).toEqual([
+      { method: "POST", path: "/v1/channel", body: { channel }, authorization: null },
+    ]);
+    expect(await confirmedUpdateChannel(answer)).toBe(channel);
+    expect(await answer.json()).toMatchObject({ updater: data, error: null });
+    expect(answer.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("never confirms a different channel or an unreadable or failed response", async () => {
+    const request = new Request("http://app.test/", { method: "POST", body: '{"channel":"manual"}' });
+    const answer = await createUpdatesHandler(options).respond("channel", request);
+    expect(answer.status).toBe(409);
+    expect(await confirmedUpdateChannel(answer)).toBeNull();
+    expect(await answer.json()).toMatchObject({
+      updater: { channel: "stable" },
+      error: "The update service did not switch the channel.",
+    });
+    expect(await confirmedUpdateChannel(new Response("not JSON"))).toBeNull();
+    const result = { app: { version: null }, reachable: true, updater: updaterStatus(), error: null };
+    expect(await confirmedUpdateChannel(Response.json({ ...result, error: "Timeout" }))).toBeNull();
+    expect(await confirmedUpdateChannel(Response.json({ ...result, reachable: false }))).toBeNull();
+    expect(
+      await confirmedUpdateChannel(
+        Response.json({ ...result, updater: updaterStatus({ channel: "preview" }) }),
+      ),
+    ).toBeNull();
   });
 
   it("refuses a body it cannot read with 400", async () => {

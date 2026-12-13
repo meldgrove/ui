@@ -63,3 +63,20 @@ test("one-time main confirmation names the exact build and cancels without insta
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
 });
+
+test("an explicit save changes the mode, including on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, "");
+  const choices = page.getByRole("radiogroup", { name: "Update mode" });
+  const save = page.getByRole("button", { name: "Save update mode" });
+  await expect(choices.getByRole("radio", { name: "Stable", exact: true })).toBeChecked();
+  for (const name of ["Unstable", "Main", "Manual only", "Stable"]) {
+    await choices.getByRole("radio", { name, exact: true }).click();
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect(save).toBeDisabled();
+    await expect(choices.getByRole("radio", { name, exact: true })).toBeChecked();
+    await expect(page.locator("dd").filter({ hasText: new RegExp("^" + name + "$") })).toBeVisible();
+  }
+  expect(await choices.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+});
