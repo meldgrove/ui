@@ -361,6 +361,23 @@ describe("UpdatesSettingsCard", () => {
 
   const repairCommand = "sudo ./meldgrove repair example";
 
+  it("shows a failed status request instead of a stale connection until polling recovers", async () => {
+    const healthy = () => ok(response(status()));
+    const transport = fakeTransport({ status: healthy });
+    const { controller } = renderWith(transport, "en", <UpdatesSettingsCard repairCommand={repairCommand} />);
+    expect(await screen.findByText("Connected")).toBeInTheDocument();
+    transport.on("status", () => ok({ error: "Gateway failed" }, 502));
+    await controller.fetchStatus();
+    expect(await screen.findByText(/Could not refresh update status/)).toBeInTheDocument();
+    expect(screen.queryByText("Connected")).toBeNull();
+    expect(screen.queryByText(repairCommand)).toBeNull();
+    expect(screen.getByText("0.2.0")).toBeInTheDocument();
+    transport.on("status", healthy);
+    await controller.fetchStatus();
+    expect(await screen.findByText("Connected")).toBeInTheDocument();
+    expect(screen.queryByText(/Could not refresh update status/)).toBeNull();
+  });
+
   it("replaces a healthy status when the updater refuses the token", async () => {
     const transport = fakeTransport({ status: () => ok(response(status())) });
     const { controller } = renderWith(transport, "de", <UpdatesSettingsCard repairCommand={repairCommand} />);

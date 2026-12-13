@@ -134,14 +134,14 @@ export function UpdatesSettings({ repairCommand }: SettingsProps = {}) {
   const t = controller.t;
   const [target, setTarget] = useState<ManualUpdate | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { response, status } = snapshot;
+  const { response, status, refreshFailed } = snapshot;
   const channels = status ? selectableChannels(status) : [];
   const available = status ? availableUpdate(status) : null;
   const busy = Boolean(snapshot.pending || status?.installing || snapshot.savingChannel || snapshot.stopped);
   const canChoose = status?.manualSources && status.mode === "host" && response?.reachable;
 
+  if (snapshot.stopped) return <p className="text-muted-foreground text-sm">{t("signedOut")}</p>;
   if (!response) {
-    if (snapshot.stopped) return <p className="text-muted-foreground text-sm">{t("signedOut")}</p>;
     return <LoadingState />;
   }
 
@@ -185,13 +185,19 @@ export function UpdatesSettings({ repairCommand }: SettingsProps = {}) {
           <>
             <dt className="text-muted-foreground">{t("service")}</dt>
             <dd className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="inline-flex items-center gap-1.5">
-                <CircleCheck className="size-4" aria-hidden="true" />
-                {t("connected")}
-              </span>
-              <span className="text-muted-foreground">
-                · {t("updaterVersion", { version: status.updater })}
-              </span>
+              {refreshFailed ? (
+                <span role="alert">{t("refreshFailed")}</span>
+              ) : (
+                <>
+                  <span className="inline-flex items-center gap-1.5">
+                    <CircleCheck className="size-4" aria-hidden="true" />
+                    {t("connected")}
+                  </span>
+                  <span className="text-muted-foreground">
+                    · {t("updaterVersion", { version: status.updater })}
+                  </span>
+                </>
+              )}
             </dd>
             <dt className="text-muted-foreground">{t("installation")}</dt>
             <dd>
@@ -238,7 +244,13 @@ export function UpdatesSettings({ repairCommand }: SettingsProps = {}) {
         ) : null}
       </dl>
 
-      {missing || checksOnly || noToken || mismatch ? (
+      {refreshFailed ? (
+        !status && (
+          <p role="alert" className="text-sm">
+            {t("refreshFailed")}
+          </p>
+        )
+      ) : missing || checksOnly || noToken || mismatch ? (
         <Alert>
           <AlertDescription className="min-w-0 gap-2 wrap-anywhere">
             {missing ? (

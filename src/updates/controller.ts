@@ -92,6 +92,8 @@ export type UpdatesSnapshot = {
   /** The latest status; undefined until the first answer. */
   response: UpdatesResponse | undefined;
   status: UpdaterStatus | null;
+  /** The browser failed to refresh the status. Any retained response may be stale. */
+  refreshFailed?: boolean;
   /** The installation this tab follows. */
   pending: PendingInstall | null;
   /** The failed result of an installation this tab followed, shown until the next one. */
@@ -202,7 +204,8 @@ export class UpdatesController {
   /** Tells the app's other pages in this browser that an installation is done, and hears theirs. */
   private channel: BroadcastChannel | null = null;
   /** When the latest status request ended, and whether it failed (no status, or not reachable). */
-  private lastPoll: { at: number; failed: boolean; error: string | null } | null = null;
+  private lastPoll: { at: number; failed: boolean; refreshFailed?: boolean; error: string | null } | null =
+    null;
   private pending: PendingInstall | null = null;
   private ignored: Ignored | null = null;
   private recent: LastResult | null = null;
@@ -282,6 +285,7 @@ export class UpdatesController {
     return {
       response,
       status,
+      refreshFailed: this.lastPoll?.refreshFailed,
       pending,
       recent: this.recent,
       checking,
@@ -573,7 +577,7 @@ export class UpdatesController {
   /** A status request failed (network error, timeout, 5xx): while following, an observed outage. */
   private pollFailed(error: string) {
     const at = this.clock();
-    this.lastPoll = { at, failed: true, error };
+    this.lastPoll = { at, failed: true, error, refreshFailed: true };
     const pending = this.pending;
     if (pending && at >= pending.startedAt) {
       const next = noteOutage(pending, error);
