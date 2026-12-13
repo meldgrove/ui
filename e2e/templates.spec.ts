@@ -34,6 +34,22 @@ test("app frame, search with results", async ({ page }) => {
   await expect(dialog).toHaveScreenshot("search.png");
 });
 
+test("administration has its own sidebar and returns to the previous page even when collapsed", async ({
+  page,
+}) => {
+  await open(page, "", "/requests/REQ-142");
+  await expect(page.getByRole("navigation", { name: "Main" }).getByText("Forms")).toHaveCount(0);
+  await page.getByRole("link", { name: "Open the administration" }).click();
+  const nav = page.getByRole("navigation", { name: "Administration" });
+  await expect(nav.getByRole("link", { name: "Forms" })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByText("Requests")).toHaveCount(0);
+  await expect(page).toHaveScreenshot("frame-administration.png");
+  await nav.getByRole("link", { name: "Teams" }).click();
+  await page.keyboard.press("Control+b");
+  await page.getByRole("link", { name: "Back to Helpdesk" }).click();
+  await expect(page).toHaveURL(/#\/requests\/REQ-142$/);
+});
+
 test("app frame, keyboard shortcuts", async ({ page }) => {
   await open(page, "", "/");
   await page.keyboard.press("Control+/");
@@ -57,6 +73,20 @@ test("app frame, user menu", async ({ page }) => {
 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
+
+  test("administration keeps the parent link and a way out on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await open(page, "&locale=de", "/forms/it-request");
+    await page.getByRole("link", { name: "Zurück zu Forms" }).click();
+    await expect(page.getByRole("link", { name: "Zurück zu Helpdesk" })).toBeVisible();
+    await page.getByRole("button", { name: "Seitenleiste ein- oder ausblenden" }).click();
+    const nav = page.getByRole("navigation", { name: "Verwaltung" });
+    await nav.getByRole("link", { name: "Teams" }).click();
+    await expect(page).toHaveURL(/#\/teams$/);
+    await expect(nav).toBeHidden();
+    await page.getByRole("link", { name: "Verwaltung schließen" }).click();
+    await expect(page).toHaveURL(/#\/$/);
+  });
 
   test("app frame, sidebar and the way back", async ({ page }) => {
     await open(page, "", "/requests/REQ-142/history");

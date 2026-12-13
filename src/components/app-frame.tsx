@@ -11,15 +11,19 @@ import {
   type ReactNode,
 } from "react";
 import {
+  ArrowLeft,
   Check,
   ChevronDown,
+  ChevronRight,
   ChevronsUpDown,
   Grid2X2,
   Keyboard,
   LogOut,
   PanelLeft,
   Settings,
+  ShieldCheck,
   SunMoon,
+  X,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "./avatar.tsx";
 import { Button } from "./button.tsx";
@@ -99,7 +103,12 @@ export type NavItem = {
   match?: string[];
 };
 
-export type NavGroup = { label?: string; items: NavItem[] };
+export type NavGroup = {
+  label?: string;
+  items: NavItem[];
+  /** Show this group in the separate administration sidebar. Pass only pages the person can open. */
+  admin?: boolean;
+};
 
 export type ApplicationLink = { id: string; name: string; origin: string; icon?: ReactNode };
 
@@ -132,25 +141,26 @@ function AppIcon({ icon }: { icon: ReactNode }) {
 function AppSwitcher({
   app,
   applications,
+  inAdmin,
   link: Link,
   onNavigate,
-}: Pick<AppFrameProps, "app" | "applications" | "link"> & { onNavigate: () => void }) {
+}: Pick<AppFrameProps, "app" | "applications" | "link"> & { inAdmin: boolean; onNavigate: () => void }) {
   const t = useT(frameMessages);
   const links = applications?.filter(isApplicationLink);
   const home = app.href ?? "/";
+  // The sidebar names the current area. The switcher always lists the app itself.
+  const description = inAdmin ? app.name : app.description;
   const identity = (
     <>
-      <AppIcon icon={app.icon} />
+      <AppIcon icon={inAdmin ? <ShieldCheck /> : app.icon} />
       <span className="grid min-w-0 text-left leading-tight">
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate font-semibold">{app.name}</span>
+          <span className="truncate font-semibold">{inAdmin ? t("administration") : app.name}</span>
           {links?.length ? (
             <ChevronDown aria-hidden className="text-muted-foreground size-3.5 shrink-0" />
           ) : null}
         </span>
-        {app.description ? (
-          <span className="text-muted-foreground truncate text-xs">{app.description}</span>
-        ) : null}
+        {description ? <span className="text-muted-foreground truncate text-xs">{description}</span> : null}
       </span>
     </>
   );
@@ -215,7 +225,7 @@ export type AppFrameProps = {
   nav: NavGroup[];
   /** More sidebar content after the groups, e.g. a list of spaces. */
   sidebarContent?: ReactNode;
-  /** The current path; the matching item is marked. */
+  /** The current path. Include the query and hash to keep them on return from administration. */
   pathname: string;
   link: FrameLink;
   /** For shortcuts and search results: go to a path of the app. */
@@ -359,15 +369,15 @@ function UserMenu(props: {
   );
 }
 
-function FrameSidebar(props: AppFrameProps & { onSearch: () => void; onShortcuts: () => void }) {
+function FrameSidebar(
+  props: AppFrameProps & { active?: string; inAdmin: boolean; onSearch: () => void; onShortcuts: () => void },
+) {
   const t = useT(frameMessages);
   const { isMobile, setOpenMobile, state } = useSidebar();
   const Link = props.link;
-  const items = props.nav.flatMap((group) => group.items);
   // Collapsed on a wide screen, the sidebar is off screen: keep its contents out of the tab
   // order. Not on the whole sidebar, so that its edge (the rail) still opens it.
   const hidden = !isMobile && state === "collapsed";
-  const active = activeHref(props.pathname, items);
   // On phones the sidebar is a sheet: it closes once a page is chosen.
   const close = () => {
     if (isMobile) setOpenMobile(false);
@@ -378,7 +388,13 @@ function FrameSidebar(props: AppFrameProps & { onSearch: () => void; onShortcuts
       <SidebarHeader inert={hidden}>
         <SidebarMenu>
           <SidebarMenuItem>
-            <AppSwitcher app={props.app} applications={props.applications} link={Link} onNavigate={close} />
+            <AppSwitcher
+              app={props.app}
+              applications={props.applications}
+              inAdmin={props.inAdmin}
+              link={Link}
+              onNavigate={close}
+            />
           </SidebarMenuItem>
           <SidebarMenuItem className="mt-1">
             <SearchButton
@@ -392,14 +408,14 @@ function FrameSidebar(props: AppFrameProps & { onSearch: () => void; onShortcuts
       </SidebarHeader>
 
       <SidebarContent inert={hidden}>
-        <nav aria-label={t("navigation")} className="contents">
+        <nav aria-label={t(props.inAdmin ? "administration" : "navigation")} className="contents">
           {props.nav.map((group, index) => (
             <SidebarGroup key={group.label ?? index}>
               {group.label ? <SidebarGroupLabel>{group.label}</SidebarGroupLabel> : null}
               <SidebarGroupContent>
                 <SidebarMenu>
                   {group.items.map((item) => {
-                    const current = item.href === active;
+                    const current = item.href === props.active;
                     return (
                       <SidebarMenuItem key={item.href}>
                         <SidebarMenuButton asChild isActive={current}>
@@ -418,7 +434,7 @@ function FrameSidebar(props: AppFrameProps & { onSearch: () => void; onShortcuts
             </SidebarGroup>
           ))}
         </nav>
-        {props.sidebarContent}
+        {props.inAdmin ? null : props.sidebarContent}
       </SidebarContent>
 
       <SidebarFooter inert={hidden}>
@@ -442,9 +458,24 @@ function FrameSidebar(props: AppFrameProps & { onSearch: () => void; onShortcuts
   );
 }
 
-function FrameHeader(props: { crumbs: Crumb[]; link: FrameLink; end?: ReactNode }) {
+function FrameHeader(props: {
+  crumbs: Crumb[];
+  link: FrameLink;
+  end?: ReactNode;
+  adminHref?: string;
+  inAdmin: boolean;
+  app: AppFrameProps["app"];
+  pathname: string;
+}) {
   const t = useT(frameMessages);
   const { isMobile, toggleSidebar } = useSidebar();
+  const Link = props.link;
+  // Keep the last app page in this frame only. A direct admin link goes back to the app home.
+  const [backHref, setBackHref] = useState(props.app.href ?? "/");
+  if (props.adminHref && !props.inAdmin && props.pathname !== backHref) setBackHref(props.pathname);
+  const backLabel = t("back", { page: props.app.name });
+  const adminLabel = t(props.inAdmin ? "closeAdmin" : "openAdmin");
+  const showBack = props.inAdmin && !(isMobile && props.crumbs.at(-2)?.href);
   return (
     <header className="bg-background/95 sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b px-4 backdrop-blur md:rounded-t-[inherit]">
       <Button
@@ -458,8 +489,34 @@ function FrameHeader(props: { crumbs: Crumb[]; link: FrameLink; end?: ReactNode 
         <PanelLeft />
       </Button>
       <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
-      <FrameCrumbs crumbs={props.crumbs} link={props.link} compact={isMobile} />
-      {props.end ? <div className="ml-auto flex shrink-0 items-center gap-1">{props.end}</div> : null}
+      {showBack ? (
+        <Button variant="outline" size="sm" className="min-w-0 max-w-60 shrink" asChild>
+          <Link href={backHref} title={backLabel}>
+            <ArrowLeft aria-hidden />
+            <span className="truncate">{backLabel}</span>
+          </Link>
+        </Button>
+      ) : null}
+      {showBack && !isMobile && props.crumbs.length > 0 ? (
+        <ChevronRight className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+      ) : null}
+      {isMobile && showBack ? null : <FrameCrumbs crumbs={props.crumbs} link={Link} compact={isMobile} />}
+      {props.end || props.adminHref ? (
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          {props.end}
+          {props.adminHref ? (
+            <Button variant="ghost" size="icon-sm" asChild>
+              <Link
+                href={props.inAdmin ? backHref : props.adminHref}
+                title={adminLabel}
+                aria-label={adminLabel}
+              >
+                {props.inAdmin ? <X aria-hidden /> : <ShieldCheck aria-hidden />}
+              </Link>
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </header>
   );
 }
@@ -482,6 +539,11 @@ export function AppFrame(props: AppFrameProps) {
   const openShortcuts = useCallback(() => setShortcutsOpen(true), []);
 
   const items = props.nav.flatMap((group) => group.items);
+  const active = activeHref(props.pathname, items);
+  const adminItems = props.nav.filter((group) => group.admin).flatMap((group) => group.items);
+  const adminHref = adminItems[0]?.href;
+  const inAdmin = adminItems.some((item) => item.href === active);
+  const sidebar = props.nav.filter((group) => Boolean(group.admin) === inAdmin);
   const signature = JSON.stringify(items.map((item) => [item.shortcut ?? "", item.label, item.href]));
   const targets = useMemo<GoTarget[]>(
     () =>
@@ -521,9 +583,24 @@ export function AppFrame(props: AppFrameProps) {
       >
         {t("skip")}
       </a>
-      <FrameSidebar {...props} onSearch={openSearch} onShortcuts={openShortcuts} />
+      <FrameSidebar
+        {...props}
+        nav={sidebar}
+        active={active}
+        inAdmin={inAdmin}
+        onSearch={openSearch}
+        onShortcuts={openShortcuts}
+      />
       <SidebarInset className="min-w-0">
-        <FrameHeader crumbs={props.breadcrumbs ?? []} link={props.link} end={props.headerEnd} />
+        <FrameHeader
+          crumbs={props.breadcrumbs ?? []}
+          link={props.link}
+          end={props.headerEnd}
+          app={props.app}
+          pathname={props.pathname}
+          adminHref={adminHref}
+          inAdmin={inAdmin}
+        />
         <main id="main" tabIndex={-1} className="flex-1 outline-none">
           {props.children}
         </main>
@@ -535,7 +612,7 @@ export function AppFrame(props: AppFrameProps) {
             label: item.label,
             href: item.href,
             shortcut: item.shortcut,
-            group: group.label,
+            group: group.label ?? (group.admin ? t("administration") : undefined),
           })),
         )}
         targets={targets}

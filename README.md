@@ -98,8 +98,8 @@ changes every app.
   text (no icons) and the person at the bottom. ⌘B or Ctrl+B, or a click on
   its edge, hides it completely. On phones it is a sheet that closes once a
   page is chosen.
-- **Header:** the breadcrumbs (at most three steps; on phones only "‹ back")
-  and, at the right, `headerEnd`: the update button for admins.
+- **Header:** breadcrumbs, the app's `headerEnd` such as the update button
+  for superadmins, and a shield for people with administration pages.
 - **User menu:** Appearance (light, dark, device setting), Settings, Keyboard
   shortcuts and Sign out. Settings opens the person's settings page
   (`settingsHref`) in every app. Things about the person's account, such as
@@ -121,15 +121,15 @@ const nav: NavGroup[] = [
       { label: "Requests", href: "/requests", shortcut: "r", badge: openCount },
     ],
   },
-  { label: "Admin", items: [{ label: "Forms", href: "/admin/forms" }] },
+  { admin: true, items: [{ label: "Forms", href: "/admin/forms" }] },
 ];
 
 const [theme, setTheme] = useThemePreference();
 
 <AppFrame
   app={{ name: "Helpdesk", icon: <LifeBuoy />, description: organizationName }}
-  nav={nav}
-  pathname={pathname}
+  nav={isAdmin ? nav : nav.filter((group) => !group.admin)}
+  pathname={router.state.location.href}
   link={AppLink}
   navigate={(href) => router.navigate({ to: href })}
   user={{ name, email, detail: roleLabel, image }}
@@ -138,7 +138,7 @@ const [theme, setTheme] = useThemePreference();
   settingsHref="/settings"
   onSignOut={signOut}
   breadcrumbs={[{ label: "Requests", href: "/requests" }, { label: "REQ-142" }]}
-  headerEnd={isAdmin ? <UpdateButton /> : null}
+  headerEnd={isSuperadmin ? <UpdateButton /> : null}
   search={{ find: (query, signal) => api.search(query, { signal }) }}
 >
   <Outlet />
@@ -167,6 +167,16 @@ const [theme, setTheme] = useThemePreference();
   otherwise); none for admin pages, which the search reaches as fast. "o" is
   the start page in every app. There is no fixed number: a page whose obvious
   letter is taken gets no key rather than a letter nobody guesses.
+- **Administration.** Mark each administration group with `admin: true`.
+  The header shield opens the first permitted item. The matching item
+  selects the sidebar, even for nested pages and links from search.
+  The main sidebar's `sidebarContent` stays in the main area. Both areas
+  keep search, shortcuts and the user menu. Apps enforce access on their
+  routes and server.
+- **`pathname`** accepts a local path including query and hash, such as
+  `/requests?status=open`. Use the router's relative address. The back
+  and close links return to that page with its filters. A direct visit
+  to administration returns to `app.href` or `/`.
 - **`breadcrumbs`:** from the sidebar section to the page, without the app.
   A record appears by its short number where it has one (REQ-142), else by
   its name; long labels are cut.
