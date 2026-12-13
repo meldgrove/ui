@@ -5,7 +5,7 @@
  * of the app's compose.yaml) and answers with `UpdatesResponse`.
  *
  * Only `fetch`, `Request` and `Response`: it runs in Node 22 or later, Hono
- * and Next.js route handlers alike, without React. The app checks the admin
+ * and Next.js route handlers alike, without React. The app checks the superadmin
  * session and its CSRF protection first; everyone else must get the app's
  * usual 404 (or 403) before this runs.
  *
@@ -14,15 +14,17 @@
  *     token: config().UPDATER_TOKEN,
  *     appVersion: config().APP_VERSION ?? null,
  *   }));
- *   router.get("/admin/updates", (c) => { requireAdmin(c); return updates.respond("status"); });
- *   router.post("/admin/updates/install", (c) => { requireAdmin(c); return updates.respond("install", c.req.raw); });
+ *   router.get("/admin/updates", (c) => { requireSuperadmin(c); return updates.respond("status"); });
+ *   router.post("/admin/updates/install", (c) => { requireSuperadmin(c); return updates.respond("install", c.req.raw); });
  */
 import type { UpdatesAction } from "./transport.ts";
 import {
   type ManualSource,
   UPDATE_VERSION_PATTERN,
   parseUpdaterStatus,
-  type UpdateChannel,
+  parseUpdatesResponse,
+  SELECTABLE_CHANNELS,
+  type SelectableChannel,
   type UpdaterStatus,
   type UpdatesResponse,
 } from "./types.ts";
@@ -41,7 +43,7 @@ type UpdaterRequest =
   | { call: "status" }
   | { call: "check" }
   | { call: "install"; version: string; source?: ManualSource; digest?: string }
-  | { call: "channel"; channel: UpdateChannel };
+  | { call: "channel"; channel: SelectableChannel };
 
 /**
  * What a route answers: 200 (202 when an installation started), 409 when
@@ -164,6 +166,17 @@ async function askUpdater(options: UpdatesHandlerOptions, request: UpdaterReques
 
   const outcome = await send(options, base, request);
   if (outcome.kind === "status" && outcome.status) {
+    if (request.call === "channel" && outcome.status.channel !== request.channel) {
+      return {
+        status: 409,
+        body: {
+          app,
+          reachable: true,
+          updater: outcome.status,
+          error: "The update service did not switch the channel.",
+        },
+      };
+    }
     return {
       status: outcome.accepted ? 202 : 200,
       body: { app, reachable: true, updater: outcome.status, error: null },
@@ -212,9 +225,22 @@ function updaterRequest(
       error: "Send the offered version. For a one-time installation include its source and full digest.",
     };
   }
-  return input.channel === "stable"
-    ? { request: { call: "channel", channel: "stable" } }
-    : { error: 'Send {"channel": "stable"}. Only Stable supports automatic updates.' };
+  const channel = SELECTABLE_CHANNELS.find((value) => input.channel === value);
+  return channel && Object.keys(input).length === 1
+    ? { request: { call: "channel", channel } }
+    : { error: "Send one update channel (stable, unstable, main or manual)." };
+}
+
+/** Read a successful channel POST for an audit log, leaving the response for the caller. */
+export async function confirmedUpdateChannel(response: Response): Promise<SelectableChannel | null> {
+  if (response.status !== 200) return null;
+  try {
+    const data = parseUpdatesResponse(await response.clone().json());
+    if (!data?.reachable || data.error !== null) return null;
+    return SELECTABLE_CHANNELS.find((value) => value === data.updater?.channel) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** The request's JSON body; null when there is none or it cannot be read. */

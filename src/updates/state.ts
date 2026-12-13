@@ -1,4 +1,10 @@
-import type { Update, UpdaterStatus, UpdatesResponse } from "./types.ts";
+import {
+  SELECTABLE_CHANNELS,
+  type SelectableChannel,
+  type Update,
+  type UpdaterStatus,
+  type UpdatesResponse,
+} from "./types.ts";
 
 /**
  * The update button's logic, free of React and of the page: which state a
@@ -59,8 +65,33 @@ const FAILED_RESULTS = new Set(["failed", "rolled-back"]);
 /** A failure the popover shows: its version, why, and the offer to try again (null: no longer offered). */
 export type Failure = { version: string; message: string | null; offer: Update | null };
 
+/** Never infer write support from a version number, an unlocked channel or a one-time offer. */
+export function selectableChannels(status: UpdaterStatus): SelectableChannel[] {
+  if (status.channelLocked !== null || (status.mode !== "host" && status.mode !== "platform")) return [];
+  if (status.channel === "preview") return !status.channels ? ["stable"] : [];
+  if (!status.channels) return [];
+  return SELECTABLE_CHANNELS.filter(
+    (channel) =>
+      status.channels?.includes(channel) &&
+      (channel === "stable" || channel === "manual" || (status.mode === "host" && status.manualSources)),
+  );
+}
+
+/** The updater decides between a candidate and a newer Stable release. */
+export function availableUpdate(status: UpdaterStatus): Update | null {
+  if (
+    status.mode === "host" &&
+    status.manualSources &&
+    (status.channel === "unstable" || status.channel === "main")
+  ) {
+    const build = status[status.channel];
+    if (build?.installsAt || (build?.failed && !status.available?.installsAt)) return build;
+  }
+  return status.available;
+}
+
 function offersOf(status: UpdaterStatus): Update[] {
-  return [status.available, status.attention].filter((update): update is Update => update !== null);
+  return [availableUpdate(status), status.attention].filter((update): update is Update => update !== null);
 }
 
 /**
@@ -82,8 +113,9 @@ export function failureOf(
     if (!offer && offers.length > 0) return null;
     return { version: last.version, message: last.message ?? offer?.failed ?? null, offer };
   }
-  if (status.available?.failed) {
-    return { version: status.available.version, message: status.available.failed, offer: status.available };
+  const available = availableUpdate(status);
+  if (available?.failed) {
+    return { version: available.version, message: available.failed, offer: available };
   }
   if (status.attention && status.attention.version === last.version) {
     return {
@@ -125,7 +157,7 @@ export function panelState(
   if (!response.reachable || !status) return "unreachable";
   if (status.installing) return "installing";
   if (failureOf(response, recent)) return "failed";
-  if (status.available) return "available";
+  if (availableUpdate(status)) return "available";
   if (status.attention) return "attention";
   // Mode off still shows what is new (without installing); "off" only when nothing is.
   return status.mode === "off" ? "off" : "current";
@@ -158,7 +190,16 @@ export function hasPanel(
 
 /** Whether an Update can be installed from the popover: not in mode off, and an attention offer only when the host can install it. */
 export function canInstall(status: UpdaterStatus, update: Update): boolean {
-  if (status.mode === "off" || update.preview) return false;
+  if (status.mode === "off") return false;
+  if (update.preview) {
+    return Boolean(
+      update.source &&
+      update === status[update.source] &&
+      status.mode === "host" &&
+      status.manualSources &&
+      !status.error,
+    );
+  }
   // A Stable-only updater locks its channel even on a version-pinning host.
   return update !== status.attention || (status.canInstallAttention ?? status.channelLocked === null);
 }

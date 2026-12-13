@@ -5,7 +5,11 @@
  * (https://github.com/meldgrove/updater#the-apps-update-button).
  */
 
-export const UPDATE_CHANNELS = ["stable", "preview"] as const;
+export const SELECTABLE_CHANNELS = ["stable", "unstable", "main", "manual"] as const;
+export type SelectableChannel = (typeof SELECTABLE_CHANNELS)[number];
+
+/** Preview is read-only, for status responses from older updaters. */
+export const UPDATE_CHANNELS = [...SELECTABLE_CHANNELS, "preview"] as const;
 export type UpdateChannel = (typeof UPDATE_CHANNELS)[number];
 
 /** Keep reading legacy versions in status responses. Install requests are stricter. */
@@ -47,6 +51,8 @@ export type UpdaterStatus = {
   updater: string;
   mode: "host" | "platform" | "off";
   channel: UpdateChannel;
+  /** Choices the updater supports on this installation. Absent on older updaters. */
+  channels?: SelectableChannel[];
   /** Why admins cannot switch the channel; null: they can. */
   channelLocked: string | null;
   /** The installed version; null: unknown. */
@@ -69,7 +75,7 @@ export type UpdaterStatus = {
   checkedAt: string | null;
   /** The last check's error. */
   error: string | null;
-  /** False when the updater installs nothing (mode off). */
+  /** False for manual-only updates and when this server cannot install at all. */
   automatic: boolean;
   /** How long a release must be out before it installs, e.g. "3d"; null: no wait. */
   cooldown: string | null;
@@ -137,7 +143,7 @@ const isManualUpdate =
     return (
       offer.source === source &&
       offer.preview &&
-      offer.installsAt === null &&
+      (offer.installsAt === null || Number.isFinite(Date.parse(offer.installsAt))) &&
       UPDATE_VERSION_PATTERN.test(offer.version) &&
       offer.version.includes(source === "main" ? "-main." : "-rc.") &&
       typeof offer.digest === "string" &&
@@ -155,6 +161,7 @@ const isStatus = object({
   updater: isString,
   mode: isString,
   channel: oneOf(...UPDATE_CHANNELS),
+  channels: optional((value) => Array.isArray(value) && value.every(oneOf(...SELECTABLE_CHANNELS))),
   channelLocked: nullable(isString),
   installed: nullable(isString),
   installedSource: optional(nullable(oneOf("stable", "unstable", "main"))),

@@ -29,7 +29,12 @@ import { toastNotice } from "../src/updates/notice.ts";
 import { UpdatesContextProvider } from "../src/updates/react.tsx";
 import { installStorage } from "../src/updates/state.ts";
 import type { UpdatesTransport } from "../src/updates/transport.ts";
-import type { Update, UpdaterStatus, UpdatesResponse } from "../src/updates/types.ts";
+import {
+  SELECTABLE_CHANNELS,
+  type Update,
+  type UpdaterStatus,
+  type UpdatesResponse,
+} from "../src/updates/types.ts";
 import { UpdateButton } from "../src/updates/update-button.tsx";
 import { UpdatesSettingsCard } from "../src/updates/updates-settings.tsx";
 
@@ -60,15 +65,16 @@ const release = (version: string, extra: Partial<Update> = {}): Update => ({
 });
 
 const base: UpdaterStatus = {
-  updater: "0.2.0",
+  updater: "development",
   mode: "host",
   channel: "stable",
+  channels: [...SELECTABLE_CHANNELS],
   channelLocked: null,
   installedSource: "stable",
   automaticBlocked: null,
   manualSources: true,
   unstable: {
-    ...release("0.3.0-rc.2"),
+    ...release("0.2.2-rc.2"),
     source: "unstable",
     digest: "sha256:" + "a".repeat(64),
     revision: "f5ad871ebac1".padEnd(40, "1"),
@@ -147,7 +153,7 @@ const STATES: Record<string, UpdatesResponse> = {
   off: {
     app: { version: "0.2.0" },
     reachable: true,
-    updater: { ...base, mode: "off", automatic: false },
+    updater: { ...base, mode: "off", channels: [], automatic: false },
     error: null,
   },
   unreachable: {
@@ -159,9 +165,27 @@ const STATES: Record<string, UpdatesResponse> = {
 };
 
 function demoTransport(state: string): UpdatesTransport {
+  let answer = STATES[state]!;
   return {
-    async request({ action }) {
-      const answer = STATES[state]!;
+    async request({ action, body }) {
+      const current = answer.updater;
+      if (action === "channel" && current && body && typeof body === "object" && "channel" in body) {
+        const channel = current.channels?.find((value) => value === body.channel);
+        if (channel) {
+          answer = {
+            ...answer,
+            updater: {
+              ...current,
+              channel,
+              automatic: channel !== "manual",
+              cooldown: channel === "stable" ? base.cooldown : null,
+              available:
+                current.available &&
+                release(current.available.version, channel === "stable" ? {} : { installsAt: null }),
+            },
+          };
+        }
+      }
       if (action === "install") return { status: 202, data: STATES.installing };
       return { status: 200, data: answer };
     },

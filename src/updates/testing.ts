@@ -13,13 +13,18 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { UpdaterStatus } from "./types.ts";
 
-/** A status as the Meldgrove Updater reports it: 0.2.0 runs, 0.2.1 is available. */
+/** A legacy host by default. Pass channels to model a host with selectable update modes. */
 export function updaterStatus(overrides: Partial<UpdaterStatus> = {}): UpdaterStatus {
+  const automatic = overrides.channel !== "manual" && overrides.mode !== "off";
+  const stable = (overrides.channel ?? "stable") === "stable";
   return {
-    updater: "0.2.4",
+    updater: overrides.channels ? "development" : "0.2.4",
     mode: "host",
     channel: "stable",
     channelLocked: null,
+    ...(overrides.channels && {
+      manualSources: overrides.channels.includes("main") || overrides.channels.includes("unstable"),
+    }),
     installed: "0.2.0",
     available: {
       version: "0.2.1",
@@ -28,7 +33,7 @@ export function updaterStatus(overrides: Partial<UpdaterStatus> = {}): UpdaterSt
       url: "https://github.com/meldgrove/example/releases/tag/v0.2.1",
       notes: ["Show who changed a page last"],
       changes: 1,
-      installsAt: "2026-11-20T02:00:00.000Z",
+      installsAt: automatic && stable ? "2026-11-20T02:00:00.000Z" : null,
       failed: null,
     },
     attention: null,
@@ -37,8 +42,8 @@ export function updaterStatus(overrides: Partial<UpdaterStatus> = {}): UpdaterSt
     checking: false,
     checkedAt: "2026-11-19T08:00:00.000Z",
     error: null,
-    automatic: true,
-    cooldown: "3d",
+    automatic,
+    cooldown: stable ? "3d" : null,
     window: null,
     timezone: "UTC",
     apiToken: true,

@@ -277,16 +277,15 @@ load no font file.
 
 ## Update button
 
-The app serves the four admin routes of the updater contract (status,
-`check`, `install`, `channel`). The components do the rest: polling, the
-popover, the confirmation, following an installation through the restart,
-reloading every page of the app when the new version answers, and stopping
-when the session ends.
+The app restricts the four update routes and the provider to superadmins.
+The components poll the status, show the update and ask before installing.
+They follow the installation through the restart, reload open pages when
+the new version answers and stop polling when the session ends.
 
 ```tsx
 import { UpdateButton, UpdatesProvider, UpdatesSettingsCard } from "@meldgrove/ui/updates";
 
-// For app admins only (everyone else gets 404 from the routes).
+// For superadmins only (everyone else gets 404 from the routes).
 <UpdatesProvider
   appName="Meldgrove Handbook"
   project="handbook"
@@ -310,11 +309,11 @@ import { UpdateButton, UpdatesProvider, UpdatesSettingsCard } from "@meldgrove/u
   and the app names another version than in the page's first status.
   Unsaved input is lost on that reload, unless the app guards it with a
   `beforeunload` handler.
-- 401, 403, 404 (what the routes answer non-admins) and sign-in pages end
+- 401, 403, 404 (what the routes answer other users) and sign-in pages end
   the session for the page: no more automatic requests. `onSignedOut(reason)`
   lets the app react: `"signed-out"` (401 or a sign-in page; for example,
   show the sign-in page) or `"forbidden"` (403 or 404; signed in, but no
-  longer an app admin).
+  longer a superadmin).
 - An app with its own API helper passes `transport` instead of `url` (see
   `UpdatesTransport` in `@meldgrove/ui/updates`).
 - `initialResponse`: a status the server already has, so the settings show
@@ -339,8 +338,8 @@ it asks the updater, sends `UPDATER_TOKEN`, and answers with the status the
 components expect (refusals as 409, the updater's own 5xx as 5xx, an updater
 that does not answer as `reachable: false`). It uses only `fetch`,
 `Request` and `Response`, so it fits Hono and Next.js route handlers, and
-it needs no React. The app checks the admin session and its CSRF protection
-first; everyone else gets the app's usual 404.
+it needs no React. Check the superadmin session and CSRF protection before
+the handler runs. Refuse other users on the server.
 
 ```ts
 import { createUpdatesHandler } from "@meldgrove/ui/updates/server";
@@ -358,27 +357,41 @@ const answer = async (c: Context, response: Promise<Response>) => {
   const result = await response;
   return c.newResponse(result.body, result);
 };
-router.get("/admin/updates", (c) => (requireAdmin(c), answer(c, updates.respond("status"))));
-router.post("/admin/updates/check", (c) => (requireAdmin(c), answer(c, updates.respond("check"))));
+router.get("/admin/updates", (c) => (requireSuperadmin(c), answer(c, updates.respond("status"))));
+router.post("/admin/updates/check", (c) => (requireSuperadmin(c), answer(c, updates.respond("check"))));
 router.post(
   "/admin/updates/install",
-  (c) => (requireAdmin(c), answer(c, updates.respond("install", c.req.raw))),
+  (c) => (requireSuperadmin(c), answer(c, updates.respond("install", c.req.raw))),
 );
 router.post(
   "/admin/updates/channel",
-  (c) => (requireAdmin(c), answer(c, updates.respond("channel", c.req.raw))),
+  (c) => (requireSuperadmin(c), answer(c, updates.respond("channel", c.req.raw))),
 );
 
 // Next.js: app/api/admin/updates/install/route.ts
 export async function POST(request: Request) {
-  return (await refuseUnlessAdmin(request)) ?? updates.respond("install", request);
+  return (await refuseUnlessSuperadmin(request)) ?? updates.respond("install", request);
 }
 ```
 
-- Automatic updates use Stable. Older Preview subscriptions can switch back
-  with `{"channel":"stable"}`. Install a Stable release with `{"version":"0.2.1"}`.
-- On supported hosts, settings offer one-time installs of an Unstable
-  release candidate or a build from main. The admin confirms the build.
+- The updater advertises its supported modes in `channels`. The settings
+  show those modes and save one choice for the installation with a POST
+  such as `{"channel":"manual"}`. Older updaters without `channels` keep
+  their existing settings. An unlocked legacy Preview can switch to Stable.
+- Stable (default) waits for the configured cooldown. Unstable takes
+  release candidates and newer Stable releases. Main takes verified builds
+  of the current main commit for development. Both skip the cooldown.
+  All automatic modes respect the install window. Manual only keeps checks
+  and notifications running and waits for a click to install.
+- Deploy links, including Coolify, can only redeploy a configured image
+  tag. These platforms offer Stable and Manual only.
+- Strict app schemas can use `SELECTABLE_CHANNELS` from
+  `@meldgrove/ui/updates/core`. For an audit log, call
+  `await confirmedUpdateChannel(response)` from `@meldgrove/ui/updates/server`
+  on a channel POST response. It returns the confirmed mode or `null`.
+- Install a Stable release with `{"version":"0.2.1"}`. On supported hosts,
+  settings also offer one-time installs of a release candidate or a build
+  from main. The superadmin confirms the build. The saved mode stays in place.
   Forward the exact `version`, `source` (`unstable` or `main`) and full
   `digest` of the offer. A changed offer needs a fresh check and confirmation.
   The handler rejects malformed selections with 400. Responses use
@@ -407,7 +420,7 @@ the server takes first (`backing-up`, updater 0.2.4 and later).
 and `<meldgrove-updates-settings>`: the same components, rendered into a
 shadow root with their own styles (React included, about 150 kB gzipped).
 Copy the file from the package into the app's static files and load it for
-admins:
+superadmins only.
 
 ```html
 <script type="module" src="/static/meldgrove-updates.js"></script>
