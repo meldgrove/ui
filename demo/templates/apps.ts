@@ -50,7 +50,7 @@ export type DemoApp = {
   mainAction: { label: string; icon: LucideIcon; list: string };
   /** G then this key goes to the page: chosen per app, only for the main destinations. */
   keys: Record<string, string>;
-  nav: { label?: string; items: string[] }[];
+  nav: { label?: string; admin?: boolean; items: string[] }[];
   lists: Record<string, List>;
   stats: { label: string; value: string; note: string; to?: string }[];
   chart: { title: string; description: string; points: { label: string; value: number }[] };
@@ -75,7 +75,7 @@ const helpdesk: DemoApp = {
   user: { name: "Jane Doe", email: "jane.doe@greenvalley.org", role: "Superadmin" },
   mainAction: { label: "New request", icon: Plus, list: "requests" },
   keys: { overview: "o", requests: "r", mine: "m" },
-  nav: [{ items: ["overview", "requests", "mine"] }, { label: "Admin", items: ["forms", "teams"] }],
+  nav: [{ items: ["overview", "requests", "mine"] }, { admin: true, items: ["forms", "teams"] }],
   lists: {
     requests: {
       key: "requests",
@@ -350,7 +350,7 @@ const crm: DemoApp = {
     { items: ["overview"] },
     { label: "Records", items: ["contacts", "organizations", "deals", "events"] },
     { label: "Outreach", items: ["mailings"] },
-    { label: "Admin", items: ["users"] },
+    { admin: true, items: ["users"] },
   ],
   lists: {
     contacts: {
@@ -701,7 +701,7 @@ const logbook: DemoApp = {
   keys: { overview: "o", timeline: "t", tasks: "m", stats: "s" },
   nav: [
     { items: ["overview", "timeline", "tasks", "stats"] },
-    { label: "Administration", items: ["people", "teams", "tags"] },
+    { admin: true, items: ["people", "teams", "tags"] },
   ],
   lists: {
     timeline: {

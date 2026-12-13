@@ -24,6 +24,7 @@ const locale = new URLSearchParams(window.location.search).get("locale") === "de
 function navOf(app: DemoApp): NavGroup[] {
   return app.nav.map((group) => ({
     label: group.label,
+    admin: group.admin,
     items: group.items.map((key) => {
       const list = key === "overview" ? undefined : app.lists[key]!;
       return {

@@ -12,7 +12,8 @@ const within = (pathname: string, path: string) => pathname === path || pathname
  * The item that is active: the longest path the current one starts with
  * ("/" and `exact` items only on themselves; `match` paths with their sub-pages).
  */
-export function activeHref<T extends Matchable>(pathname: string, items: T[]): string | undefined {
+export function activeHref<T extends Matchable>(current: string, items: T[]): string | undefined {
+  const pathname = pathOf(current);
   let best: { href: string; length: number } | undefined;
   for (const item of items) {
     const path = pathOf(item.href);

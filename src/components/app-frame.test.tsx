@@ -131,6 +131,66 @@ describe("activeHref", () => {
   });
 });
 
+describe("administration", () => {
+  const main = nav[0]!;
+  const admin = {
+    admin: true,
+    items: [
+      { label: "Forms", href: "/forms" },
+      { label: "Audit log", href: "/audit" },
+    ],
+  };
+
+  it("offers only the first permitted admin page in the header and keeps all pages searchable", async () => {
+    const user = userEvent.setup();
+    const { navigate } = renderFrame({ nav: [main, { admin: true, items: [] }, admin] });
+    expect(screen.getByRole("link", { name: "Open the administration" })).toHaveAttribute("href", "/forms");
+    expect(screen.queryByRole("link", { name: "Audit log" })).toBeNull();
+    await user.keyboard("/audit");
+    await user.click(await screen.findByRole("option", { name: "Audit log" }));
+    expect(navigate).toHaveBeenCalledWith("/audit");
+  });
+
+  it("uses the current item for nested pages and returns home on direct entry", () => {
+    renderFrame({
+      nav: [main, admin],
+      pathname: "/audit/42?tab=details",
+      app: { name: "Records", icon: <svg />, href: "/home" },
+      sidebarContent: <p>Workspaces</p>,
+      headerEnd: <button>Updates</button>,
+    });
+    const sidebar = screen.getByRole("navigation", { name: "Administration" });
+    expect(within(sidebar).getByRole("link", { name: "Audit log", current: "page" })).toBeVisible();
+    expect(within(sidebar).queryByText("Overview")).toBeNull();
+    expect(screen.queryByText("Workspaces")).toBeNull();
+    expect(screen.getByRole("button", { name: "Updates" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Back to Records" })).toHaveAttribute("href", "/home");
+    expect(screen.getByRole("link", { name: "Close the administration" })).toHaveAttribute("href", "/home");
+  });
+
+  it("keeps the app's home in the switcher while showing the administration sidebar", async () => {
+    const user = userEvent.setup();
+    renderFrame({
+      nav: [main, admin],
+      pathname: "/forms",
+      applications: [{ id: "records", name: "Records", origin: "https://records.example.org" }],
+    });
+    await user.click(screen.getByRole("button", { name: /Administration.*Switch apps/ }));
+    expect(await screen.findByRole("menuitem", { name: "Helpdesk", current: true })).toHaveAttribute(
+      "href",
+      "/",
+    );
+  });
+
+  it("shows neither control for an empty admin group and leaves unmarked groups alone", () => {
+    renderFrame({ nav: [...nav, { admin: true, items: [] }], pathname: "/admin/forms" });
+    expect(screen.queryByRole("link", { name: /the administration/ })).toBeNull();
+    const sidebar = screen.getByRole("navigation", { name: "Main" });
+    expect(within(sidebar).getByText("Overview")).toBeVisible();
+    expect(within(sidebar).getByText("Forms")).toBeVisible();
+  });
+});
+
 describe("visibleCrumbs", () => {
   const crumbs: Crumb[] = [{ label: "A", href: "/a" }, { label: "B", href: "/b" }, { label: "C" }];
   it("shows up to three steps as they are", () => {
