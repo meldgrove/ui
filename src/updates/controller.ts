@@ -542,7 +542,9 @@ export class UpdatesController {
       if (abort.signal.aborted) return;
       if (isSignedOutStatus(answer.status)) return this.signOut(signedOutReason(answer.status));
       const parsed = parseUpdatesResponse(answer.data);
-      if (answer.status !== 200 || !parsed) throw new Error(answerError(answer));
+      // The service can refuse the app's token (409) after a successful
+      // poll. Show that diagnosis instead of retaining the old status.
+      if (!parsed || (answer.status !== 200 && !parsed.connectionError)) throw new Error(answerError(answer));
       this.lastStatusAt = this.clock();
       this.receive(parsed, sentAt);
     } catch (error) {

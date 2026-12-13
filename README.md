@@ -293,10 +293,17 @@ import { UpdateButton, UpdatesProvider, UpdatesSettingsCard } from "@meldgrove/u
   guideUrl="https://github.com/meldgrove/handbook/blob/main/docs/deployment.md#automatic-updates"
 >
   <UpdateButton /> {/* in the top bar */}
-  <UpdatesSettingsCard /> {/* in the admin settings; or <UpdatesSettings /> without the card */}
+  <UpdatesSettingsCard repairCommand="sudo ./meldgrove repair example" />
 </UpdatesProvider>;
 ```
 
+- `UpdatesSettingsCard` and the plain `UpdatesSettings` show the connection,
+  installation method, automatic mode and last successful check. The method
+  reflects the updater's configuration. Check the server itself to verify
+  the watcher is running.
+- Set the optional `repairCommand` on either component to a fixed command from
+  the app's deployment guide. The app displays it for Linux setup problems.
+  It never runs the command or builds it from the server response.
 - `url` is the status route; the others are `<url>/check`, `<url>/install`
   and `<url>/channel` (a trailing slash carries over).
 - `project` names the updater's systemd unit in the hint after 15 minutes

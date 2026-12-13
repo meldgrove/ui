@@ -89,7 +89,11 @@ export type UpdaterStatus = {
   apiToken?: boolean;
 };
 
+const connectionErrors = ["sectionUnreachable", "serviceTimeout", "missingToken", "rejectedToken"] as const;
+
 export type UpdatesResponse = {
+  /** Optional reason for a translated connection diagnostic. Older servers only send error. */
+  connectionError?: (typeof connectionErrors)[number];
   /** The running app; `version` is null for images built from source and in development. */
   app: { version: string | null };
   /** False: no updater answers at UPDATER_URL, or UPDATER_URL is empty. */
@@ -199,6 +203,7 @@ const isStatus = object({
 });
 
 const isResponse = object({
+  connectionError: optional(oneOf(...connectionErrors)),
   app: object({ version: nullable(isString) }),
   reachable: isBoolean,
   updater: nullable(isStatus),
