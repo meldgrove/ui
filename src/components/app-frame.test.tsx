@@ -84,13 +84,21 @@ describe("app switcher", () => {
     ["de", "App wechseln"],
   ] as const)("opens with the keyboard and returns focus in %s", async (locale, label) => {
     const user = userEvent.setup();
-    renderFrame({ applications: [other] }, locale);
-    const trigger = screen.getByRole("button", { name: label });
-    expect(screen.getByRole("link", { name: /Helpdesk/ })).toHaveAttribute("href", "/");
+    renderFrame({ app: { name: "Helpdesk", icon: <svg />, href: "/start" }, applications: [other] }, locale);
+    const trigger = screen.getByRole("button", { name: new RegExp(label) });
+    expect(trigger).toHaveTextContent("Helpdesk");
+    expect(screen.queryByRole("link", { name: /Helpdesk/ })).not.toBeInTheDocument();
     trigger.focus();
     await user.keyboard("{Enter}");
+    const home = await screen.findByRole("menuitem", { name: "Helpdesk", current: true });
+    expect(home).toHaveAttribute("href", "/start");
+    expect(home).not.toHaveAttribute("target");
+    await waitFor(() => expect(home).toHaveFocus());
+    await user.keyboard("{ArrowDown}");
     const item = await screen.findByRole("menuitem", { name: "Records" });
     expect(item).toHaveAttribute("href", other.origin);
+    expect(item).toHaveAttribute("target", "_blank");
+    expect(item).toHaveAttribute("rel", "noopener noreferrer");
     expect(item).toHaveAttribute("referrerpolicy", "no-referrer");
     await waitFor(() => expect(item).toHaveFocus());
     await user.keyboard("{Escape}");

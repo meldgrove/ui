@@ -152,8 +152,10 @@ const [theme, setTheme] = useThemePreference();
   path the address starts with as active (`aria-current="page"`), so a
   breadcrumb's parent and the "/" item would be announced as the current page.
 - Pass `applications={[{ id: "records", name: "Records", origin: "https://records.example.org" }]}`
-  to add a switcher beside the home link. Load other apps separately from
-  navigation. The server must check current access for this person and
+  to make the sidebar icon and name open the app switcher. The checked
+  app goes home in the current tab. Other apps open in new tabs. Each
+  entry can include a local React `icon`. Load other apps separately
+  from navigation. The server must check current access for this person and
   return only approved HTTPS origins. Omit unavailable or stale entries.
   A link grants no access to the destination or its data. With no entries
   the frame keeps the home link alone.

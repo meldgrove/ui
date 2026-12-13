@@ -79,22 +79,41 @@ test("sign-in page", async ({ page }) => {
   await expect(page).toHaveScreenshot("sign-in.png");
 });
 
-test("switches apps independently of the home link", async ({ page }) => {
-  await open(page, "&switcher=1", "/");
-  const button = page.getByRole("button", { name: "Switch apps" });
+test("the sidebar app name opens the switcher and other apps open in new tabs", async ({ page, context }) => {
+  await context.route("https://people.example.org/", (route) => route.fulfill({ body: "People" }));
+  await open(page, "&switcher=1&theme=dark", "/mine");
+  const button = page.getByRole("button", { name: /Helpdesk.*Switch apps/ });
+  await expect(button).toHaveScreenshot("switcher-button.png");
   await button.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("menuitem", { name: "People" })).toBeFocused();
+  await expect(page.getByRole("menuitem", { name: "Helpdesk" })).toBeFocused();
   await expect(page).toHaveScreenshot("frame-switcher.png");
-  await page.keyboard.press("Escape");
-  await expect(button).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "People" })).toBeFocused();
+  const opened = context.waitForEvent("page");
+  await page.keyboard.press("Enter");
+  const other = await opened;
+  await expect(other).toHaveURL("https://people.example.org/");
+  expect(await other.evaluate(() => window.opener)).toBeNull();
+  await other.close();
+  await expect(page).toHaveURL(/#\/mine$/);
+  await expect(page.getByRole("menu")).toBeHidden();
+});
+
+test("a long app name leaves space for the switcher arrow", async ({ page }) => {
+  await open(page, "&switcher=1", "/");
+  const button = page.getByRole("button", { name: /Switch apps/ });
+  await button.getByText("Helpdesk").evaluate((name) => {
+    name.textContent = "Helpdesk for community organisations";
+  });
+  await expect(button.locator(".lucide-chevron-down")).toBeInViewport({ ratio: 1 });
 });
 
 test("app switcher keeps the sidebar sheet open on Escape", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
-  await open(page, "&switcher=1", "/");
+  await open(page, "&switcher=1", "/mine");
   await page.getByRole("button", { name: "Show or hide the sidebar" }).click();
-  const button = page.getByRole("button", { name: "Switch apps" });
+  const button = page.getByRole("button", { name: /Helpdesk.*Switch apps/ });
   await button.click();
   await expect(page.getByRole("menuitem", { name: "People" })).toHaveAttribute(
     "href",
@@ -103,4 +122,8 @@ test("app switcher keeps the sidebar sheet open on Escape", async ({ page }) => 
   await expect(page).toHaveScreenshot("phone-switcher.png");
   await page.keyboard.press("Escape");
   await expect(button).toBeFocused();
+  await button.click();
+  await page.getByRole("menuitem", { name: "Helpdesk" }).click();
+  await expect(page).toHaveURL(/#\/$/);
+  await expect(page.locator("[data-mobile=true]")).toHaveCount(0);
 });
