@@ -4,6 +4,7 @@ import { defineMessages } from "../lib/i18n-core.ts";
 export const frameMessages = defineMessages({
   en: {
     switchApps: "Switch apps",
+    opensInNewTab: "Opens in a new tab",
     skip: "Skip to content",
     ctrl: "Ctrl",
     navigation: "Main",
@@ -41,6 +42,7 @@ export const frameMessages = defineMessages({
   },
   de: {
     switchApps: "App wechseln",
+    opensInNewTab: "Öffnet in einem neuen Tab",
     skip: "Zum Inhalt springen",
     ctrl: "Strg",
     navigation: "Hauptnavigation",

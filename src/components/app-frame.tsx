@@ -11,7 +11,8 @@ import {
   type ReactNode,
 } from "react";
 import {
-  ArrowUpRight,
+  Check,
+  ChevronDown,
   ChevronsUpDown,
   Grid2X2,
   Keyboard,
@@ -100,7 +101,7 @@ export type NavItem = {
 
 export type NavGroup = { label?: string; items: NavItem[] };
 
-export type ApplicationLink = { id: string; name: string; origin: string };
+export type ApplicationLink = { id: string; name: string; origin: string; icon?: ReactNode };
 
 /** The server checks admission. The frame accepts only plain HTTPS origins. */
 function isApplicationLink(link: ApplicationLink) {
@@ -117,30 +118,87 @@ function isApplicationLink(link: ApplicationLink) {
   return url.protocol === "https:" && (link.origin === url.origin || link.origin === url.origin + "/");
 }
 
-function AppSwitcher({ applications }: { applications: readonly ApplicationLink[] }) {
+function AppIcon({ icon }: { icon: ReactNode }) {
+  return (
+    <span
+      aria-hidden
+      className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-lg [&_svg]:size-4 [&_svg]:text-current!"
+    >
+      {icon}
+    </span>
+  );
+}
+
+function AppSwitcher({
+  app,
+  applications,
+  link: Link,
+  onNavigate,
+}: Pick<AppFrameProps, "app" | "applications" | "link"> & { onNavigate: () => void }) {
   const t = useT(frameMessages);
-  const links = applications.filter(isApplicationLink);
-  if (!links.length) return null;
+  const links = applications?.filter(isApplicationLink);
+  const home = app.href ?? "/";
+  const identity = (
+    <>
+      <AppIcon icon={app.icon} />
+      <span className="grid min-w-0 text-left leading-tight">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate font-semibold">{app.name}</span>
+          {links?.length ? (
+            <ChevronDown aria-hidden className="text-muted-foreground size-3.5 shrink-0" />
+          ) : null}
+        </span>
+        {app.description ? (
+          <span className="text-muted-foreground truncate text-xs">{app.description}</span>
+        ) : null}
+      </span>
+    </>
+  );
+  if (!links?.length) {
+    return (
+      <SidebarMenuButton size="lg" asChild>
+        <Link href={home} onClick={onNavigate}>
+          {identity}
+        </Link>
+      </SidebarMenuButton>
+    );
+  }
+  const row = "cursor-pointer gap-2.5 rounded-lg px-2 py-1.5 font-medium";
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
+        <SidebarMenuButton
           type="button"
-          className="hover:bg-sidebar-accent focus-visible:ring-sidebar-ring data-[state=open]:bg-sidebar-accent flex size-9 shrink-0 items-center justify-center rounded-md outline-hidden focus-visible:ring-2"
-          aria-label={t("switchApps")}
+          size="lg"
+          className="data-[state=open]:bg-sidebar-accent"
           title={t("switchApps")}
         >
-          <Grid2X2 aria-hidden className="size-4" />
-        </button>
+          {identity}
+          <span className="sr-only">{t("switchApps")}</span>
+        </SidebarMenuButton>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60 max-w-[calc(100vw-2rem)]">
-        <DropdownMenuLabel>{t("switchApps")}</DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {links.map(({ id, name, origin }) => (
-          <DropdownMenuItem asChild key={id}>
-            <a href={origin} referrerPolicy="no-referrer">
+      <DropdownMenuContent
+        align="start"
+        className="w-(--radix-dropdown-menu-trigger-width) max-w-[calc(100vw-2rem)] rounded-xl p-1.5"
+      >
+        <DropdownMenuItem asChild className={row}>
+          <Link href={home} aria-current="true" onClick={onNavigate}>
+            <AppIcon icon={app.icon} />
+            <span className="min-w-0 flex-1 wrap-anywhere">{app.name}</span>
+            <Check aria-hidden className="text-foreground size-4" />
+          </Link>
+        </DropdownMenuItem>
+        {links.map(({ id, name, origin, icon }) => (
+          <DropdownMenuItem asChild className={row} key={id}>
+            <a
+              href={origin}
+              target="_blank"
+              rel="noopener noreferrer"
+              referrerPolicy="no-referrer"
+              aria-description={t("opensInNewTab")}
+            >
+              <AppIcon icon={icon ?? <Grid2X2 />} />
               <span className="min-w-0 flex-1 wrap-anywhere">{name}</span>
-              <ArrowUpRight aria-hidden className="size-4 shrink-0" />
             </a>
           </DropdownMenuItem>
         ))}
@@ -150,7 +208,7 @@ function AppSwitcher({ applications }: { applications: readonly ApplicationLink[
 }
 
 export type AppFrameProps = {
-  /** At the top of the sidebar, a link to the start page. */
+  /** The sidebar's home link, or the first item in the app switcher. */
   app: { name: string; icon: ReactNode; description?: string; href?: string };
   /** Other apps currently accessible to the signed-in person. Omit for a standalone installation. */
   applications?: readonly ApplicationLink[];
@@ -319,21 +377,8 @@ function FrameSidebar(props: AppFrameProps & { onSearch: () => void; onShortcuts
     <Sidebar variant="floating" collapsible="offcanvas">
       <SidebarHeader inert={hidden}>
         <SidebarMenu>
-          <SidebarMenuItem className="flex items-center gap-1">
-            <SidebarMenuButton size="lg" asChild>
-              <Link href={props.app.href ?? "/"} onClick={close}>
-                <span className="bg-primary text-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg [&_svg]:size-4">
-                  {props.app.icon}
-                </span>
-                <span className="grid flex-1 text-left leading-tight">
-                  <span className="truncate font-semibold">{props.app.name}</span>
-                  {props.app.description ? (
-                    <span className="text-muted-foreground truncate text-xs">{props.app.description}</span>
-                  ) : null}
-                </span>
-              </Link>
-            </SidebarMenuButton>
-            {props.applications ? <AppSwitcher applications={props.applications} /> : null}
+          <SidebarMenuItem>
+            <AppSwitcher app={props.app} applications={props.applications} link={Link} onNavigate={close} />
           </SidebarMenuItem>
           <SidebarMenuItem className="mt-1">
             <SearchButton

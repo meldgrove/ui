@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { LogIn } from "lucide-react";
+import { CalendarDays, LogIn, Users } from "lucide-react";
 import { createRoot } from "react-dom/client";
 import "./templates.css";
 import { AppFrame, type NavGroup, type SearchResult } from "../../src/components/app-frame.tsx";
@@ -117,11 +117,12 @@ function Root() {
         applications={
           new URLSearchParams(location.search).has("switcher")
             ? [
-                { id: "people", name: "People", origin: "https://people.example.org" },
+                { id: "people", name: "People", origin: "https://people.example.org", icon: <Users /> },
                 {
                   id: "events",
                   name: "Events and community registration",
                   origin: "https://events.example.org",
+                  icon: <CalendarDays />,
                 },
               ]
             : undefined
