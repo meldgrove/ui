@@ -8,7 +8,7 @@ import { UpdatesController, type Notice } from "./controller.ts";
 import { UpdatesContextProvider } from "./react.tsx";
 import { installStorage } from "./state.ts";
 import { UpdateButton } from "./update-button.tsx";
-import { UpdatesSettingsCard } from "./updates-settings.tsx";
+import { UpdatesSettings, UpdatesSettingsCard } from "./updates-settings.tsx";
 
 const controllers: UpdatesController[] = [];
 
@@ -357,6 +357,73 @@ describe("UpdatesSettingsCard", () => {
     expect(await screen.findByText("The image tag `0.2` decides.")).toBeInTheDocument();
     expect(screen.queryByRole("radio")).not.toBeInTheDocument();
     expect(screen.getByText("The platform installs them (deploy link).")).toBeInTheDocument();
+  });
+
+  const repairCommand = "sudo ./meldgrove repair example";
+
+  it("shows a failed status request instead of a stale connection until polling recovers", async () => {
+    const healthy = () => ok(response(status()));
+    const transport = fakeTransport({ status: healthy });
+    const { controller } = renderWith(transport, "en", <UpdatesSettingsCard repairCommand={repairCommand} />);
+    expect(await screen.findByText("Connected")).toBeInTheDocument();
+    transport.on("status", () => ok({ error: "Gateway failed" }, 502));
+    await controller.fetchStatus();
+    expect(await screen.findByText(/Could not refresh update status/)).toBeInTheDocument();
+    expect(screen.queryByText("Connected")).toBeNull();
+    expect(screen.queryByText(repairCommand)).toBeNull();
+    expect(screen.getByText("0.2.0")).toBeInTheDocument();
+    transport.on("status", healthy);
+    await controller.fetchStatus();
+    expect(await screen.findByText("Connected")).toBeInTheDocument();
+    expect(screen.queryByText(/Could not refresh update status/)).toBeNull();
+  });
+
+  it("replaces a healthy status when the updater refuses the token", async () => {
+    const transport = fakeTransport({ status: () => ok(response(status())) });
+    const { controller } = renderWith(transport, "de", <UpdatesSettingsCard repairCommand={repairCommand} />);
+    expect(await screen.findByText("Verbunden")).toBeInTheDocument();
+    expect(screen.getByText("Auf dem Server eingerichtet")).toBeInTheDocument();
+    expect(screen.queryByText(repairCommand)).toBeNull();
+    transport.on("status", () =>
+      ok(
+        { ...response(null), reachable: true, connectionError: "rejectedToken", error: "Token refused" },
+        409,
+      ),
+    );
+    await controller.fetchStatus();
+    expect(await screen.findByText(/UPDATER_TOKEN/)).toBeInTheDocument();
+    expect(screen.queryByText("Verbunden")).toBeNull();
+    expect(screen.getByText(repairCommand)).toBeInTheDocument();
+  });
+
+  it("distinguishes a missing URL from a failed connection in the plain settings", async () => {
+    const transport = fakeTransport({ status: () => ok({ ...response(null), error: null }) });
+    renderWith(transport, "en", <UpdatesSettings repairCommand={repairCommand} />);
+    expect(await screen.findByText(/UPDATER_URL/)).toBeInTheDocument();
+    expect(screen.getByText(repairCommand)).toBeInTheDocument();
+  });
+
+  it.each([
+    [status({ mode: "off", automatic: false }), "Checks only", true],
+    [status({ mode: "platform", apiToken: false }), "Platform deploy link", false],
+    [status({ mode: "host", apiToken: false }), "Configured on the server", true],
+    [status({ channel: "manual", automatic: false }), "Configured on the server", false],
+  ] as const)("separates setup from the update mode for %o", async (current, text, repair) => {
+    const transport = fakeTransport({ status: () => ok(response(current)) });
+    renderWith(transport, "en", <UpdatesSettingsCard repairCommand={repairCommand} />);
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(Boolean(screen.queryByText(repairCommand))).toBe(repair);
+  });
+
+  it("reports drift and keeps failed release checks distinct from a lost connection", async () => {
+    const transport = fakeTransport({
+      status: () => ok(response(status({ installed: "0.2.1", error: "Registry failed" }))),
+    });
+    renderWith(transport, "en", <UpdatesSettingsCard repairCommand={repairCommand} />);
+    expect(await screen.findByText(/updater reports 0.2.1/)).toBeInTheDocument();
+    expect(screen.getByText("Connected")).toBeInTheDocument();
+    expect(screen.getByText("Last successful check")).toBeInTheDocument();
+    expect(screen.getByText(/Registry failed/)).toBeInTheDocument();
   });
 
   it("explains an unreachable update service once, with the guide", async () => {

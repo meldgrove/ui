@@ -80,3 +80,12 @@ test("an explicit save changes the mode, including on a phone", async ({ page })
   }
   expect(await choices.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
 });
+
+test("the server repair command fits on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, "?settings=unreachable");
+  const card = page.locator('[data-slot="card"]').filter({ hasText: "sudo ./meldgrove repair example" });
+  await expect(card).toContainText("The update service is not reachable.");
+  expect(await card.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await expect(card).toHaveScreenshot("repair.png");
+});

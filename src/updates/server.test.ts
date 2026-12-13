@@ -179,6 +179,7 @@ describe("askUpdater", () => {
         app: { version: "0.2.0" },
         reachable: false,
         updater: null,
+        connectionError: "sectionUnreachable",
         error: "The update service is not reachable.",
       },
     });
@@ -203,6 +204,7 @@ describe("askUpdater", () => {
         app: { version: "0.2.0" },
         reachable: false,
         updater: null,
+        connectionError: "serviceTimeout",
         error: "The update service did not answer within 3 seconds.",
       },
     });
@@ -263,6 +265,7 @@ describe("the token", () => {
         app: { version: "0.2.0" },
         reachable: true,
         updater: null,
+        connectionError: "rejectedToken",
         error:
           "The update service refused the app's token. Set the same UPDATER_TOKEN for the app and the updater.",
       },
@@ -288,6 +291,7 @@ describe("the token", () => {
   it("is asked for when the app has none and the updater needs one", async () => {
     for (const token of [undefined, null, ""]) {
       const answer = await askUpdater({ url: guarded.url, token, appVersion: "0.2.0" }, { call: "check" });
+      expect(answer.body.connectionError).toBe("missingToken");
       expect(answer.body.error).toBe(
         "The update service needs a token. Set UPDATER_TOKEN for the app and the updater.",
       );

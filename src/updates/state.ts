@@ -77,6 +77,30 @@ export function selectableChannels(status: UpdaterStatus): SelectableChannel[] {
   );
 }
 
+/** A server command cannot repair a platform deploy link or a failed browser request. */
+export function setupIssues(response: UpdatesResponse, pending: PendingInstall | null) {
+  const status = response.updater;
+  const missing = !response.reachable || !status;
+  const noUrl = !response.reachable && response.error === null;
+  const checksOnly = status?.mode === "off";
+  const noToken = status?.apiToken === false;
+  const installing = pending || status?.installing;
+  // Versions can legitimately differ while the containers restart.
+  const mismatch =
+    !installing &&
+    status?.installed &&
+    !status.installed.startsWith("sha256:") &&
+    response.app.version &&
+    status.installed !== response.app.version
+      ? status.installed
+      : null;
+  const canRepair =
+    !installing &&
+    status?.mode !== "platform" &&
+    Boolean(noUrl || response.connectionError || checksOnly || noToken || mismatch);
+  return { missing, noUrl, mismatch, checksOnly, noToken, canRepair };
+}
+
 /** The updater decides between a candidate and a newer Stable release. */
 export function availableUpdate(status: UpdaterStatus): Update | null {
   if (

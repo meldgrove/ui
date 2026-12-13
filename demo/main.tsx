@@ -160,6 +160,7 @@ const STATES: Record<string, UpdatesResponse> = {
     app: { version: "0.2.0" },
     reachable: false,
     updater: null,
+    connectionError: "sectionUnreachable",
     error: "The update service is not reachable.",
   },
 };
@@ -213,7 +214,7 @@ function UpdateDemo({ state, settings = false }: { state: string; settings?: boo
   return (
     <UpdatesContextProvider controller={controller} guideUrl="https://github.com/meldgrove/ui#readme">
       {settings ? (
-        <UpdatesSettingsCard />
+        <UpdatesSettingsCard repairCommand="sudo ./meldgrove repair example" />
       ) : (
         <div className="flex items-center gap-2 text-sm" data-demo-update={state}>
           <UpdateButton />
@@ -355,7 +356,7 @@ function Demo() {
           </CardContent>
         </Card>
 
-        <UpdateDemo state="available" settings />
+        <UpdateDemo state={params.get("settings") === "unreachable" ? "unreachable" : "available"} settings />
       </div>
 
       <Section title="Table and pager">

@@ -1,6 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
+import { CircleCheck } from "lucide-react";
+import { CopyButton } from "../components/copy-button.tsx";
 import { Alert, AlertDescription } from "../components/alert.tsx";
 import { Badge } from "../components/badge.tsx";
 import { Button } from "../components/button.tsx";
@@ -14,7 +16,7 @@ import type { messages } from "./messages.ts";
 import type { UpdatesController } from "./controller.ts";
 import { useGuideUrl, useUpdatesController, useUpdatesSnapshot } from "./react.tsx";
 import { formatDateTime, formatRelative } from "../lib/format.ts";
-import { availableUpdate, cooldownParts, selectableChannels, windowParts } from "./state.ts";
+import { availableUpdate, cooldownParts, selectableChannels, setupIssues, windowParts } from "./state.ts";
 import type { ManualUpdate, SelectableChannel, UpdaterStatus } from "./types.ts";
 
 type T = Translate<(typeof messages)["en"]>;
@@ -115,28 +117,38 @@ function ChannelChoice({
   );
 }
 
+type SettingsProps = {
+  /** A static command for the server operator. Never derived from the updater response. */
+  repairCommand?: string;
+};
+
 /**
  * The "Updates" settings: the installed version, the update channel and when
  * updates install automatically, plus one-time builds. Content only; `UpdatesSettingsCard` puts it
  * in a card. Needs `UpdatesProvider` above it.
  */
-export function UpdatesSettings() {
+export function UpdatesSettings({ repairCommand }: SettingsProps = {}) {
   const controller = useUpdatesController();
   const snapshot = useUpdatesSnapshot();
   const guideUrl = useGuideUrl();
   const t = controller.t;
   const [target, setTarget] = useState<ManualUpdate | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { response, status } = snapshot;
+  const { response, status, refreshFailed } = snapshot;
   const channels = status ? selectableChannels(status) : [];
   const available = status ? availableUpdate(status) : null;
   const busy = Boolean(snapshot.pending || status?.installing || snapshot.savingChannel || snapshot.stopped);
   const canChoose = status?.manualSources && status.mode === "host" && response?.reachable;
 
+  if (snapshot.stopped) return <p className="text-muted-foreground text-sm">{t("signedOut")}</p>;
   if (!response) {
-    if (snapshot.stopped) return <p className="text-muted-foreground text-sm">{t("signedOut")}</p>;
     return <LoadingState />;
   }
+
+  const { missing, noUrl, mismatch, checksOnly, noToken, canRepair } = setupIssues(
+    response,
+    snapshot.pending,
+  );
 
   const submit = async (channel: SelectableChannel) => {
     if (busy || !channels.includes(channel)) return;
@@ -171,6 +183,32 @@ export function UpdatesSettings() {
         </dd>
         {status ? (
           <>
+            <dt className="text-muted-foreground">{t("service")}</dt>
+            <dd className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              {refreshFailed ? (
+                <span role="alert">{t("refreshFailed")}</span>
+              ) : (
+                <>
+                  <span className="inline-flex items-center gap-1.5">
+                    <CircleCheck className="size-4" aria-hidden="true" />
+                    {t("connected")}
+                  </span>
+                  <span className="text-muted-foreground">
+                    · {t("updaterVersion", { version: status.updater })}
+                  </span>
+                </>
+              )}
+            </dd>
+            <dt className="text-muted-foreground">{t("installation")}</dt>
+            <dd>
+              {status.mode === "host"
+                ? t("hostSetup")
+                : status.mode === "platform"
+                  ? t("platformSetup")
+                  : checksOnly
+                    ? t("checksOnly")
+                    : status.mode}
+            </dd>
             <dt className="text-muted-foreground">{t("channel")}</dt>
             <dd className="font-medium">{t(status.channel)}</dd>
             <dt className="text-muted-foreground">{t("automatic")}</dt>
@@ -183,9 +221,6 @@ export function UpdatesSettings() {
                   : status.checkedAt
                     ? formatRelative(status.checkedAt, controller.locale, snapshot.now)
                     : t("notChecked")}
-              </span>
-              <span className="text-muted-foreground">
-                · {t("updaterVersion", { version: status.updater })}
               </span>
               {!snapshot.checking ? (
                 <Button
@@ -201,7 +236,7 @@ export function UpdatesSettings() {
               ) : null}
             </dd>
             {status.error ? (
-              <dd className="text-destructive break-words sm:col-start-2">
+              <dd className="text-destructive wrap-anywhere sm:col-start-2">
                 {t("checkFailed", { error: status.error })}
               </dd>
             ) : null}
@@ -209,22 +244,47 @@ export function UpdatesSettings() {
         ) : null}
       </dl>
 
-      {!response.reachable || !status ? (
+      {refreshFailed ? (
+        !status && (
+          <p role="alert" className="text-sm">
+            {t("refreshFailed")}
+          </p>
+        )
+      ) : missing || checksOnly || noToken || mismatch ? (
         <Alert>
-          <AlertDescription>
-            <p className="break-words">{response.error ?? t("sectionUnreachable")}</p>
-            <p>
-              <GuideText controller={controller} guideUrl={guideUrl} text="sectionUnreachableHelp" />
-            </p>
-          </AlertDescription>
-        </Alert>
-      ) : status.apiToken === false ? (
-        // Updater 0.2.4 and later say whether their API needs a token; older ones say nothing.
-        <Alert>
-          <AlertDescription>
-            <p>
-              <GuideText controller={controller} guideUrl={guideUrl} text="noToken" />
-            </p>
+          <AlertDescription className="min-w-0 gap-2 wrap-anywhere">
+            {missing ? (
+              <>
+                <p className="text-foreground font-medium">
+                  {response.connectionError
+                    ? t(response.connectionError)
+                    : (response.error ?? t(noUrl ? "noUrl" : "sectionUnreachable"))}
+                </p>
+                <p>
+                  <GuideText controller={controller} guideUrl={guideUrl} text="sectionUnreachableHelp" />
+                </p>
+              </>
+            ) : null}
+            {checksOnly ? (
+              <p>
+                <GuideText controller={controller} guideUrl={guideUrl} text="setupOff" />
+              </p>
+            ) : null}
+            {noToken ? (
+              <p>
+                <GuideText controller={controller} guideUrl={guideUrl} text="noToken" />
+              </p>
+            ) : null}
+            {mismatch ? <p>{t("versionMismatch", { version: mismatch })}</p> : null}
+            {canRepair && repairCommand ? (
+              <>
+                <p>{t("repair")}</p>
+                <div className="bg-muted text-foreground flex w-full flex-wrap items-center justify-between gap-2 rounded-md p-2">
+                  <code className="text-xs">{repairCommand}</code>
+                  <CopyButton text={repairCommand} />
+                </div>
+              </>
+            ) : null}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -317,7 +377,7 @@ function GuideText({
 }: {
   controller: UpdatesController;
   guideUrl: string | null;
-  text: "sectionUnreachableHelp" | "noToken";
+  text: "sectionUnreachableHelp" | "noToken" | "setupOff";
 }) {
   const [before, after] = controller.t(text).split("{guide}");
   return (
@@ -341,7 +401,7 @@ function GuideText({
 }
 
 /** `UpdatesSettings` in a card with the heading "Updates". */
-export function UpdatesSettingsCard({ className }: { className?: string }) {
+export function UpdatesSettingsCard({ className, repairCommand }: SettingsProps & { className?: string }) {
   const controller = useUpdatesController();
   return (
     <Card className={className}>
@@ -352,7 +412,7 @@ export function UpdatesSettingsCard({ className }: { className?: string }) {
         <CardDescription>{controller.t("sectionText", { app: controller.appName })}</CardDescription>
       </CardHeader>
       <CardContent>
-        <UpdatesSettings />
+        <UpdatesSettings repairCommand={repairCommand} />
       </CardContent>
     </Card>
   );

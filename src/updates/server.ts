@@ -184,7 +184,16 @@ async function askUpdater(options: UpdatesHandlerOptions, request: UpdaterReques
   }
   const followUp = request.call !== "status" && (outcome.kind !== "unreachable" || outcome.timedOut);
   if (outcome.kind === "unreachable" && !followUp) {
-    return { status: 200, body: { app, reachable: false, updater: null, error: outcome.error } };
+    return {
+      status: 200,
+      body: {
+        app,
+        reachable: false,
+        updater: null,
+        error: outcome.error,
+        connectionError: outcome.timedOut ? "serviceTimeout" : "sectionUnreachable",
+      },
+    };
   }
   const latest = followUp ? await send(options, base, { call: "status" }) : null;
   const updater = latest?.kind === "status" ? latest.status : null;
@@ -193,7 +202,17 @@ async function askUpdater(options: UpdatesHandlerOptions, request: UpdaterReques
   }
   if (outcome.kind === "refused") {
     const status = outcome.httpStatus >= 500 && outcome.httpStatus <= 599 ? outcome.httpStatus : 409;
-    return { status, body: { app, reachable: true, updater, error: outcome.error } };
+    return {
+      status,
+      body: {
+        app,
+        reachable: true,
+        updater,
+        error: outcome.error,
+        connectionError:
+          outcome.httpStatus === 401 ? (options.token?.trim() ? "rejectedToken" : "missingToken") : undefined,
+      },
+    };
   }
   return { status: 200, body: { app, reachable: updater !== null, updater, error: outcome.error } };
 }
