@@ -61,6 +61,7 @@ import {
 } from "./sidebar.tsx";
 import { useT } from "../lib/i18n.tsx";
 import { THEME_PREFERENCES, type ThemePreference } from "../lib/theme.ts";
+import { AppIcon } from "../frame/app-icon.tsx";
 import { FrameCrumbs, type Crumb } from "../frame/crumbs.tsx";
 import { shortcutClashes } from "../frame/keyboard.ts";
 import { activeHref } from "../frame/nav.ts";
@@ -125,17 +126,6 @@ function isApplicationLink(link: ApplicationLink) {
     return false;
   const url = new URL(link.origin);
   return url.protocol === "https:" && (link.origin === url.origin || link.origin === url.origin + "/");
-}
-
-function AppIcon({ icon }: { icon: ReactNode }) {
-  return (
-    <span
-      aria-hidden
-      className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-lg [&_svg]:size-4 [&_svg]:text-current!"
-    >
-      {icon}
-    </span>
-  );
 }
 
 function AppSwitcher({

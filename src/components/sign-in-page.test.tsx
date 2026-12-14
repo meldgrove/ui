@@ -3,6 +3,24 @@ import { render, screen } from "@testing-library/react";
 import { SignInPage } from "./sign-in-page.tsx";
 
 describe("SignInPage", () => {
+  it("lets a tile fill both sign-in marks", () => {
+    render(
+      <SignInPage
+        app={{ name: "Records", icon: <svg data-app-tile="" data-testid="tile" /> }}
+        tagline="Keep records."
+        repositoryUrl="https://example.org/records"
+      >
+        <button type="button">Sign in</button>
+      </SignInPage>,
+    );
+    const tiles = screen.getAllByTestId("tile");
+    expect(tiles).toHaveLength(2);
+    for (const tile of tiles) {
+      expect(tile.parentElement).toHaveClass("size-9", "[&_svg]:size-full!");
+      expect(tile.parentElement).not.toHaveClass("bg-primary");
+    }
+  });
+
   it("says what the app is for on narrow screens too", () => {
     render(
       <SignInPage

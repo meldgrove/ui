@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { defineMessages, useT } from "../lib/i18n.tsx";
+import { AppIcon } from "../frame/app-icon.tsx";
 import { PartOfMeldgrove } from "../frame/part-of-meldgrove.tsx";
 
 const messages = defineMessages({
@@ -20,9 +21,7 @@ const messages = defineMessages({
 function AppMark(props: { name: string; icon: ReactNode }) {
   return (
     <div className="flex items-center gap-3">
-      <span className="bg-primary text-primary-foreground flex size-9 items-center justify-center rounded-lg [&_svg]:size-5">
-        {props.icon}
-      </span>
+      <AppIcon icon={props.icon} large />
       <span className="font-semibold">{props.name}</span>
     </div>
   );
