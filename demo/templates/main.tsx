@@ -114,14 +114,14 @@ function Root() {
     content = (
       <AppFrame
         key={app.key}
-        app={{ name: app.name, icon: <Icon />, description: app.organization }}
+        app={{ name: app.name, icon: <Icon /> }}
         applications={
           new URLSearchParams(location.search).has("switcher")
             ? [
                 { id: "people", name: "People", origin: "https://people.example.org", icon: <Users /> },
                 {
                   id: "events",
-                  name: "Events and community registration",
+                  name: "Events",
                   origin: "https://events.example.org",
                   icon: <CalendarDays />,
                 },

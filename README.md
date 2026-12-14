@@ -127,7 +127,7 @@ const nav: NavGroup[] = [
 const [theme, setTheme] = useThemePreference();
 
 <AppFrame
-  app={{ name: "Helpdesk", icon: <LifeBuoy />, description: organizationName }}
+  app={{ name: "Helpdesk", icon: <LifeBuoy /> }}
   nav={isAdmin ? nav : nav.filter((group) => !group.admin)}
   pathname={router.state.location.href}
   link={AppLink}
@@ -151,6 +151,9 @@ const [theme, setTheme] = useThemePreference();
   For TanStack Router, `exact` matters: otherwise it marks every link whose
   path the address starts with as active (`aria-current="page"`), so a
   breadcrumb's parent and the "/" item would be announced as the current page.
+- Use the short app name for `app.name` and every entry in `applications`.
+  Both sidebars show the same app icon and name on one line. The frame
+  ignores the old `app.description` field.
 - Pass `applications={[{ id: "records", name: "Records", origin: "https://records.example.org" }]}`
   to make the sidebar icon and name open the app switcher. The checked
   app goes home in the current tab. Other apps open in new tabs. Each

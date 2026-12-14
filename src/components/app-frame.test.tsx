@@ -75,8 +75,8 @@ describe("app switcher", () => {
         { ...other, origin: "invalid" },
       ],
     });
-    expect(screen.getByRole("link", { name: /Helpdesk/ })).toHaveAttribute("href", "/");
-    expect(screen.queryByRole("button", { name: "Switch apps" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Helpdesk" })).toHaveAttribute("href", "/");
+    expect(screen.queryByRole("button", { name: /Switch apps/ })).not.toBeInTheDocument();
   });
 
   it.each([
@@ -164,6 +164,7 @@ describe("administration", () => {
     expect(within(sidebar).queryByText("Overview")).toBeNull();
     expect(screen.queryByText("Workspaces")).toBeNull();
     expect(screen.getByRole("button", { name: "Updates" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Records" })).toHaveAttribute("href", "/home");
     expect(screen.getByRole("link", { name: "Back to Records" })).toHaveAttribute("href", "/home");
     expect(screen.getByRole("link", { name: "Close the administration" })).toHaveAttribute("href", "/home");
   });
@@ -175,7 +176,7 @@ describe("administration", () => {
       pathname: "/forms",
       applications: [{ id: "records", name: "Records", origin: "https://records.example.org" }],
     });
-    await user.click(screen.getByRole("button", { name: /Administration.*Switch apps/ }));
+    await user.click(screen.getByRole("button", { name: "Helpdesk Switch apps" }));
     expect(await screen.findByRole("menuitem", { name: "Helpdesk", current: true })).toHaveAttribute(
       "href",
       "/",

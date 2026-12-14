@@ -141,26 +141,20 @@ function AppIcon({ icon }: { icon: ReactNode }) {
 function AppSwitcher({
   app,
   applications,
-  inAdmin,
   link: Link,
   onNavigate,
-}: Pick<AppFrameProps, "app" | "applications" | "link"> & { inAdmin: boolean; onNavigate: () => void }) {
+}: Pick<AppFrameProps, "app" | "applications" | "link"> & { onNavigate: () => void }) {
   const t = useT(frameMessages);
   const links = applications?.filter(isApplicationLink);
   const home = app.href ?? "/";
-  // The sidebar names the current area. The switcher always lists the app itself.
-  const description = inAdmin ? app.name : app.description;
   const identity = (
     <>
-      <AppIcon icon={inAdmin ? <ShieldCheck /> : app.icon} />
-      <span className="grid min-w-0 text-left leading-tight">
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate font-semibold">{inAdmin ? t("administration") : app.name}</span>
-          {links?.length ? (
-            <ChevronDown aria-hidden className="text-muted-foreground size-3.5 shrink-0" />
-          ) : null}
-        </span>
-        {description ? <span className="text-muted-foreground truncate text-xs">{description}</span> : null}
+      <AppIcon icon={app.icon} />
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className="truncate font-semibold">{app.name}</span>
+        {links?.length ? (
+          <ChevronDown aria-hidden className="text-muted-foreground size-3.5 shrink-0" />
+        ) : null}
       </span>
     </>
   );
@@ -182,9 +176,9 @@ function AppSwitcher({
           size="lg"
           className="data-[state=open]:bg-sidebar-accent"
           title={t("switchApps")}
+          aria-label={`${app.name} ${t("switchApps")}`}
         >
           {identity}
-          <span className="sr-only">{t("switchApps")}</span>
         </SidebarMenuButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -219,7 +213,14 @@ function AppSwitcher({
 
 export type AppFrameProps = {
   /** The sidebar's home link, or the first item in the app switcher. */
-  app: { name: string; icon: ReactNode; description?: string; href?: string };
+  app: {
+    /** Short app name, also used in administration. */
+    name: string;
+    icon: ReactNode;
+    /** @deprecated The sidebar only shows the app name. */
+    description?: string;
+    href?: string;
+  };
   /** Other apps currently accessible to the signed-in person. Omit for a standalone installation. */
   applications?: readonly ApplicationLink[];
   nav: NavGroup[];
@@ -388,13 +389,7 @@ function FrameSidebar(
       <SidebarHeader inert={hidden}>
         <SidebarMenu>
           <SidebarMenuItem>
-            <AppSwitcher
-              app={props.app}
-              applications={props.applications}
-              inAdmin={props.inAdmin}
-              link={Link}
-              onNavigate={close}
-            />
+            <AppSwitcher app={props.app} applications={props.applications} link={Link} onNavigate={close} />
           </SidebarMenuItem>
           <SidebarMenuItem className="mt-1">
             <SearchButton
