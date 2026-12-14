@@ -231,6 +231,8 @@ export type AppFrameProps = {
    * the sign-in provider's account page, go on that page, not in the header.
    */
   settingsHref?: string;
+  /** For apps with their own administration area. Pass its entry only outside it and only with access. */
+  adminMenuHref?: string;
   onSignOut: () => void;
   /** Where the page sits in the app, from the sidebar section to the page; at most three show. */
   breadcrumbs?: Crumb[];
@@ -271,6 +273,7 @@ function UserMenu(props: {
   theme: ThemePreference;
   onThemeChange: (theme: ThemePreference) => void;
   settingsHref?: string;
+  adminHref?: string;
   onSignOut: () => void;
   onShortcuts: () => void;
   /** Closes the sheet on phones once a page is chosen. */
@@ -329,6 +332,13 @@ function UserMenu(props: {
             <Link href={props.settingsHref} onClick={props.onNavigate}>
               <Settings />
               {t("settings")}
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
+        {props.adminHref ? (
+          <DropdownMenuItem asChild inset>
+            <Link href={props.adminHref} onClick={props.onNavigate}>
+              {t("administration")}
             </Link>
           </DropdownMenuItem>
         ) : null}
@@ -418,6 +428,7 @@ function FrameSidebar(
               theme={props.theme}
               onThemeChange={props.onThemeChange}
               settingsHref={props.settingsHref}
+              adminHref={props.adminMenuHref}
               onSignOut={props.onSignOut}
               onShortcuts={props.onShortcuts}
               onNavigate={close}
@@ -560,6 +571,7 @@ export function AppFrame(props: AppFrameProps) {
         nav={sidebar}
         active={active}
         inAdmin={inAdmin}
+        adminMenuHref={inAdmin ? undefined : (adminHref ?? props.adminMenuHref)}
         onSearch={openSearch}
         onShortcuts={openShortcuts}
       />

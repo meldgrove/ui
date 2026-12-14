@@ -174,6 +174,34 @@ describe("administration", () => {
     expect(navigate).toHaveBeenCalledWith("/audit");
   });
 
+  it("links to the first permitted page without an icon in the user menu", async () => {
+    const user = userEvent.setup();
+    renderFrame({ nav: [main, { admin: true, items: [] }, admin] });
+    await user.click(screen.getByRole("button", { name: "Jane Doe" }));
+    const item = await screen.findByRole("menuitem", { name: "Administration" });
+    expect(item).toHaveAttribute("href", "/forms");
+    expect(item.querySelector("svg")).toBeNull();
+  });
+
+  it("supports a localized menu link when the app manages its own administration area", async () => {
+    const user = userEvent.setup();
+    renderFrame({ nav: [main], adminMenuHref: "/manage", settingsHref: undefined }, "de");
+    expect(screen.queryByRole("link", { name: "Verwaltung öffnen" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Jane Doe" }));
+    expect(await screen.findByRole("menuitem", { name: "Verwaltung" })).toHaveAttribute("href", "/manage");
+  });
+
+  it.each([
+    { reason: "without access", pathname: "/", group: { admin: true, items: [] } },
+    { reason: "inside administration", pathname: "/audit/42", group: admin },
+  ])("hides the user menu's Administration link $reason", async ({ pathname, group }) => {
+    const user = userEvent.setup();
+    renderFrame({ nav: [main, group], pathname });
+    await user.click(screen.getByRole("button", { name: "Jane Doe" }));
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).queryByRole("menuitem", { name: "Administration" })).toBeNull();
+  });
+
   it("uses the current item for nested pages and returns home on direct entry", () => {
     renderFrame({
       nav: [main, admin],
