@@ -152,8 +152,12 @@ const [theme, setTheme] = useThemePreference();
   path the address starts with as active (`aria-current="page"`), so a
   breadcrumb's parent and the "/" item would be announced as the current page.
 - Use the short app name for `app.name` and every entry in `applications`.
-  Both sidebars show the same app icon and name on one line. The frame
-  ignores the old `app.description` field.
+  Both sidebars show the same app icon and name on one line.
+  For artwork with its own background, pass an inline `<svg data-app-tile="" …>`
+  as `app.icon` or `applications[].icon`. It fills the 32 px slot in the frame and
+  the 36 px slot on `SignInPage`. The app supplies the colors for each theme.
+  Ordinary glyphs keep their neutral tile.
+  The frame ignores the old `app.description` field.
 - Pass `applications={[{ id: "records", name: "Records", origin: "https://records.example.org" }]}`
   to make the sidebar icon and name open the app switcher. The checked
   app goes home in the current tab. Other apps open in new tabs. Each

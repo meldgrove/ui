@@ -64,6 +64,29 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("app switcher", () => {
   const other = { id: "records", name: "Records", origin: "https://records.example.org" };
+  it("shows tiled artwork for the current app and peers without changing the fallback glyph", async () => {
+    const user = userEvent.setup();
+    const tile = <svg data-app-tile="" data-testid="artwork" />;
+    renderFrame({
+      app: { name: "Home", icon: tile },
+      applications: [
+        other,
+        { id: "events", name: "Events", origin: "https://events.example.org", icon: tile },
+      ],
+    });
+    const trigger = screen.getByRole("button", { name: /Switch apps/ });
+    await user.click(trigger);
+    const home = await screen.findByRole("menuitem", { name: "Home" });
+    const peer = screen.getByRole("menuitem", { name: "Events" });
+    for (const host of [trigger, home, peer]) {
+      const slot = within(host).getByTestId("artwork").parentElement;
+      expect(slot).toHaveClass("size-8", "[&_svg]:size-full!");
+      expect(slot).not.toHaveClass("bg-primary");
+    }
+    const fallback = screen.getByRole("menuitem", { name: "Records" });
+    expect(fallback.querySelector("svg")?.parentElement).toHaveClass("bg-primary", "[&_svg]:size-4");
+  });
+
   it("keeps the home link and omits the switcher without an eligible destination", () => {
     renderFrame({
       applications: [
