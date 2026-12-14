@@ -100,8 +100,9 @@ changes every app.
   page is chosen.
 - **Header:** breadcrumbs, the app's `headerEnd` such as the update button
   for superadmins, and a shield for people with administration pages.
-- **User menu:** Appearance (light, dark, device setting), Settings, Keyboard
-  shortcuts and Sign out. Settings opens the person's settings page
+- **User menu:** Appearance (light, dark, device setting), Settings,
+  Administration for admins, Keyboard shortcuts and Sign out.
+  Settings opens the person's settings page
   (`settingsHref`) in every app. Things about the person's account, such as
   a link to the sign-in provider's account page, go on that page as a card,
   not in the header.
@@ -179,11 +180,18 @@ const [theme, setTheme] = useThemePreference();
   the start page in every app. There is no fixed number: a page whose obvious
   letter is taken gets no key rather than a letter nobody guesses.
 - **Administration.** Mark each administration group with `admin: true`.
-  The header shield opens the first permitted item. The matching item
-  selects the sidebar, even for nested pages and links from search.
+  The header shield and **Administration** in the user menu open the first
+  permitted page. The menu link sits below **Settings** with the same shield.
+  Both are hidden without access. Inside administration, the menu link
+  disappears and the header shield becomes a close button.
+  The matching item selects the sidebar, even for
+  nested pages and links from search.
   The main sidebar's `sidebarContent` stays in the main area. Both areas
   keep search, shortcuts and the user menu. Apps enforce access on their
   routes and server.
+- **`adminMenuHref`** adds only the menu link for apps that manage
+  administration outside the shared sidebar. Pass it only for people with
+  access and omit it inside administration.
 - **`pathname`** accepts a local path including query and hash, such as
   `/requests?status=open`. Use the router's relative address. The back
   and close links return to that page with its filters. A direct visit
