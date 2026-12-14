@@ -502,11 +502,25 @@ describe("AppFrame", () => {
     await waitFor(() => expect(screen.getByRole("main")).toHaveFocus());
   });
 
-  it("names the account button by what it shows", () => {
+  it("shows only the person's name on the account button and in the menu", async () => {
+    const user = userEvent.setup();
     renderFrame();
-    // Visible text is the accessible name (WCAG 2.5.3); the initials are decoration.
-    expect(screen.getByRole("button", { name: /^Jane Doe\s*jane@example\.org$/ })).toBeInTheDocument();
+    // The initials are decoration. Only the visible name labels the button.
+    await user.click(screen.getByRole("button", { name: "Jane Doe" }));
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByText("Jane Doe")).toBeVisible();
+    expect(menu).not.toHaveTextContent(/jane@example\.org|Admin/);
   });
+
+  it.each(["", "  ", "jane@example.org"])(
+    "keeps a name fallback of %j out of the account menu",
+    async (name) => {
+      const user = userEvent.setup();
+      renderFrame({ user: { name, email: "jane@example.org" } }, "de");
+      await user.click(screen.getByRole("button", { name: "Konto" }));
+      expect(within(await screen.findByRole("menu")).getByText("Konto")).toBeVisible();
+    },
+  );
 
   it("marks only the last breadcrumb as the current page", () => {
     renderFrame({ breadcrumbs: [{ label: "Administration" }, { label: "Status" }] });

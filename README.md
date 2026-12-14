@@ -132,7 +132,7 @@ const [theme, setTheme] = useThemePreference();
   pathname={router.state.location.href}
   link={AppLink}
   navigate={(href) => router.navigate({ to: href })}
-  user={{ name, email, detail: roleLabel, image }}
+  user={{ name, image }}
   theme={theme}
   onThemeChange={setTheme}
   settingsHref="/settings"
@@ -158,6 +158,10 @@ const [theme, setTheme] = useThemePreference();
   the 36 px slot on `SignInPage`. The app supplies the colors for each theme.
   Ordinary glyphs keep their neutral tile.
   The frame ignores the old `app.description` field.
+- Pass the person's display name as `user.name`. The sidebar button and
+  menu heading show only that name. A blank name or an email address
+  displays as “Account” (“Konto” in German). The frame still accepts
+  `user.email` and `user.detail` for compatibility and ignores both.
 - Pass `applications={[{ id: "records", name: "Records", origin: "https://records.example.org" }]}`
   to make the sidebar icon and name open the app switcher. The checked
   app goes home in the current tab. Other apps open in new tabs. Each
