@@ -174,13 +174,13 @@ describe("administration", () => {
     expect(navigate).toHaveBeenCalledWith("/audit");
   });
 
-  it("links to the first permitted page without an icon in the user menu", async () => {
+  it("shows a shield beside the first permitted administration link in the user menu", async () => {
     const user = userEvent.setup();
     renderFrame({ nav: [main, { admin: true, items: [] }, admin] });
     await user.click(screen.getByRole("button", { name: "Jane Doe" }));
     const item = await screen.findByRole("menuitem", { name: "Administration" });
     expect(item).toHaveAttribute("href", "/forms");
-    expect(item.querySelector("svg")).toBeNull();
+    expect(item.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
   });
 
   it("supports a localized menu link when the app manages its own administration area", async () => {

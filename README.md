@@ -180,10 +180,11 @@ const [theme, setTheme] = useThemePreference();
   the start page in every app. There is no fixed number: a page whose obvious
   letter is taken gets no key rather than a letter nobody guesses.
 - **Administration.** Mark each administration group with `admin: true`.
-  The header shield and the text link **Administration** below **Settings**
-  in the user menu open the first permitted page. Both are hidden without
-  access. Inside administration, the menu link disappears and the shield
-  becomes a close button. The matching item selects the sidebar, even for
+  The header shield and **Administration** in the user menu open the first
+  permitted page. The menu link sits below **Settings** with the same shield.
+  Both are hidden without access. Inside administration, the menu link
+  disappears and the header shield becomes a close button.
+  The matching item selects the sidebar, even for
   nested pages and links from search.
   The main sidebar's `sidebarContent` stays in the main area. Both areas
   keep search, shortcuts and the user menu. Apps enforce access on their

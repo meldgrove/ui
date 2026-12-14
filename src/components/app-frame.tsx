@@ -336,8 +336,9 @@ function UserMenu(props: {
           </DropdownMenuItem>
         ) : null}
         {props.adminHref ? (
-          <DropdownMenuItem asChild inset>
+          <DropdownMenuItem asChild>
             <Link href={props.adminHref} onClick={props.onNavigate}>
+              <ShieldCheck aria-hidden />
               {t("administration")}
             </Link>
           </DropdownMenuItem>
