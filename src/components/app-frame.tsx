@@ -280,19 +280,9 @@ function UserMenu(props: {
   const { isMobile } = useSidebar();
   const { user } = props;
   const Link = props.link;
-  const person = (
-    <>
-      {/* Decoration: the name and email next to it are the button's name (WCAG 2.5.3). */}
-      <Avatar className="size-8 rounded-lg" aria-hidden="true">
-        {user.image ? <AvatarImage src={user.image} alt="" /> : null}
-        <AvatarFallback className="rounded-lg">{initials(user.name)}</AvatarFallback>
-      </Avatar>
-      <span className="grid flex-1 text-left text-sm leading-tight">
-        <span className="truncate font-medium">{user.name}</span>
-        {user.email ? <span className="text-muted-foreground truncate text-xs">{user.email}</span> : null}
-      </span>
-    </>
-  );
+  // Some apps fall back to the email address when the profile has no name.
+  const name = user.name.trim();
+  const label = !name || /^[^\s@]+@[^\s@]+$/.test(name) ? t("account") : name;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -300,7 +290,11 @@ function UserMenu(props: {
           size="lg"
           className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
         >
-          {person}
+          <Avatar className="size-8 rounded-lg" aria-hidden="true">
+            {user.image ? <AvatarImage src={user.image} alt="" /> : null}
+            <AvatarFallback className="rounded-lg">{initials(label)}</AvatarFallback>
+          </Avatar>
+          <span className="truncate font-medium">{label}</span>
           <ChevronsUpDown className="ml-auto size-4" aria-hidden="true" />
         </SidebarMenuButton>
       </DropdownMenuTrigger>
@@ -310,14 +304,7 @@ function UserMenu(props: {
         align="end"
         sideOffset={4}
       >
-        <DropdownMenuLabel className="font-normal">
-          <div className="truncate text-sm font-medium">{user.name}</div>
-          {user.email || user.detail ? (
-            <div className="text-muted-foreground truncate text-xs">
-              {[user.email, user.detail].filter(Boolean).join(" · ")}
-            </div>
-          ) : null}
-        </DropdownMenuLabel>
+        <DropdownMenuLabel className="truncate">{label}</DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuSub>
           <DropdownMenuSubTrigger>
