@@ -8,7 +8,7 @@
     "version": "0.2.1",
     "preview": false,
     "publishedAt": "2026-11-12T13:35:28Z",
-    "url": "https://github.com/meldgrove/reimbursements/releases/tag/v0.2.1",
+    "url": "https://github.com/meldgrove/reimbursement/releases/tag/v0.2.1",
     "notes": [
       "ci(release): Release by tag alone and deploy after publishing",
       "fix(updates): Install only patch releases automatically, also from 1.0"
@@ -21,7 +21,7 @@
     "version": "0.3.1",
     "preview": false,
     "publishedAt": "2026-11-14T03:34:02Z",
-    "url": "https://github.com/meldgrove/reimbursements/releases/tag/v0.3.1",
+    "url": "https://github.com/meldgrove/reimbursement/releases/tag/v0.3.1",
     "notes": [
       "feat(deploy): Install updates after three days and follow stable",
       "feat(updates): Replace the worker's update check with the updater service",
