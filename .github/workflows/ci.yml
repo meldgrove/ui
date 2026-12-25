@@ -42,7 +42,7 @@ jobs:
     timeout-minutes: 15
     # The same browser and fonts as `npm run test:visual:update` uses for the baselines.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
       options: --ipc=host
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
